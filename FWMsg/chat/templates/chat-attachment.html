@@ -1,15 +1,30 @@
 {% load i18n %}
 {% if msg.image and msg.image_identifier %}
-  {% if msg.is_pdf_attachment %}
-    <div class="chat-bubble-file">
-      <a href="{{ msg.get_image_public_url }}" target="_blank" rel="noopener" class="chat-bubble-file-open">
-        <i class="bi bi-file-earmark-pdf"></i>
-        <span>{% trans "PDF-Dokument" %}</span>
-      </a>
-      <a href="{{ msg.get_attachment_download_url }}" class="chat-bubble-file-download" title="{% trans 'Herunterladen' %}" aria-label="{% trans 'Herunterladen' %}">
-        <i class="bi bi-download"></i>
-      </a>
-    </div>
+  {% if msg.is_document_attachment %}
+    {% with attachment_type=msg.get_attachment_type %}
+      <div class="chat-bubble-file" data-attachment-type="{{ attachment_type }}">
+        {% if attachment_type == 'pdf' %}
+          <a href="{{ msg.get_image_public_url }}" target="_blank" rel="noopener" class="chat-bubble-file-open">
+            <i class="bi bi-file-earmark-pdf"></i>
+            <span>{% trans "PDF-Dokument" %}</span>
+          </a>
+        {% else %}
+          {# Word/Excel are always served as download #}
+          <a href="{{ msg.get_attachment_download_url }}" class="chat-bubble-file-open">
+            {% if attachment_type == 'excel' %}
+              <i class="bi bi-file-earmark-excel"></i>
+              <span>{% trans "Excel-Tabelle" %}</span>
+            {% else %}
+              <i class="bi bi-file-earmark-word"></i>
+              <span>{% trans "Word-Dokument" %}</span>
+            {% endif %}
+          </a>
+        {% endif %}
+        <a href="{{ msg.get_attachment_download_url }}" class="chat-bubble-file-download" title="{% trans 'Herunterladen' %}" aria-label="{% trans 'Herunterladen' %}">
+          <i class="bi bi-download"></i>
+        </a>
+      </div>
+    {% endwith %}
   {% else %}
     <img src="{{ msg.get_image_public_url }}" class="chat-bubble-image" alt=""
          role="button" tabindex="0" aria-label="{% trans 'Bild vergrößern' %}">

@@ -10,7 +10,15 @@ from simple_history.models import HistoricalRecords
 from Global.models import get_random_hash
 from Global.models import Ampel2
 _CHAT_IMAGE_EXTS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp"})
-_CHAT_ATTACHMENT_EXTS = _CHAT_IMAGE_EXTS | {".pdf"}
+# Document attachments by extension -> attachment type.
+_CHAT_DOCUMENT_TYPES = {
+    ".pdf": "pdf",
+    ".doc": "word",
+    ".docx": "word",
+    ".xls": "excel",
+    ".xlsx": "excel",
+}
+_CHAT_ATTACHMENT_EXTS = _CHAT_IMAGE_EXTS | set(_CHAT_DOCUMENT_TYPES)
 _PDF_MAGIC = b"%PDF-"
 # Own messages can be edited and deleted within this window after sending.
 CHAT_MESSAGE_EDIT_WINDOW = timedelta(minutes=60)
@@ -39,30 +47,34 @@ def _normalize_chat_message_text(text):
     return text.replace('\r\n', '\n').replace('\r', '\n')
 
 
-def chat_attachment_is_pdf(fieldfile):
-    """True if the stored attachment is a PDF.
+def chat_attachment_type(fieldfile):
+    """``"pdf"``, ``"word"``, ``"excel"``, ``"image"`` or ``None`` (no attachment).
 
     Uses the file extension; legacy uploads stored without extension are
-    sniffed via the PDF magic bytes.
+    sniffed via the PDF magic bytes (they are either images or PDFs).
     """
     if not fieldfile or not fieldfile.name:
-        return False
+        return None
     ext = Path(fieldfile.name).suffix.lower()
-    if ext == ".pdf":
-        return True
     if ext:
-        return False
+        return _CHAT_DOCUMENT_TYPES.get(ext, "image")
     try:
         with fieldfile.storage.open(fieldfile.name, "rb") as fh:
-            return fh.read(len(_PDF_MAGIC)) == _PDF_MAGIC
+            is_pdf = fh.read(len(_PDF_MAGIC)) == _PDF_MAGIC
     except (OSError, ValueError):
-        return False
+        is_pdf = False
+    return "pdf" if is_pdf else "image"
+
+
+def chat_attachment_is_pdf(fieldfile):
+    """True if the stored attachment is a PDF."""
+    return chat_attachment_type(fieldfile) == "pdf"
 
 
 class ChatMessageImageUrlMixin:
     """Opaque attachment URLs (UUID); never expose storage paths to clients.
 
-    The ``image`` field holds either an image or a PDF attachment.
+    The ``image`` field holds either an image or a document (PDF, Word, Excel).
     """
 
     def get_image_public_url(self):
@@ -80,17 +92,20 @@ class ChatMessageImageUrlMixin:
         )
 
     def get_attachment_type(self):
-        """``"pdf"``, ``"image"`` or ``None`` (no attachment)."""
+        """``"pdf"``, ``"word"``, ``"excel"``, ``"image"`` or ``None`` (no attachment)."""
         if not getattr(self, "image", None) or not self.image.name:
             return None
         cached = getattr(self, "_attachment_type_cache", None)
         if cached is None or cached[0] != self.image.name:
-            kind = "pdf" if chat_attachment_is_pdf(self.image) else "image"
-            self._attachment_type_cache = (self.image.name, kind)
+            self._attachment_type_cache = (self.image.name, chat_attachment_type(self.image))
         return self._attachment_type_cache[1]
 
     def is_pdf_attachment(self):
         return self.get_attachment_type() == "pdf"
+
+    def is_document_attachment(self):
+        """True for PDF, Word and Excel attachments (shown as file card, not image)."""
+        return self.get_attachment_type() in ("pdf", "word", "excel")
 
     def get_attachment_download_url(self):
         url = self.get_image_public_url()

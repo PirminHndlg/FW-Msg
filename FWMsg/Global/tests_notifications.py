@@ -445,6 +445,49 @@ class PostNotificationTests(NotificationTestBase):
         self.smtp.assert_not_called()
         self.webpush.assert_not_called()
 
+    def test_new_post_push_and_mail_mention_attachments(self):
+        from .send_email import send_new_post_email
+        self.post.image.name = 'posts/bild.jpg'
+        self.post.attachment.name = 'posts/attachments/infos.pdf'
+        self.post.has_survey = True
+        self.post.save()
+
+        send_new_post_email(self.post.id)
+
+        self.assertTrue(self.push_payloads()[0]['body'].endswith(': Hallo (📷 Bild, 📄 PDF, 📊 Umfrage)'))
+        html = self.smtp.call_args_list[0].kwargs['html_message']
+        self.assertIn('📷 Dieser Post enthält ein Bild', html)
+        self.assertIn('📄 Dieser Post enthält ein PDF-Dokument', html)
+        self.assertNotIn('Word-Dokument', html)
+
+    def test_new_post_push_mentions_word_document(self):
+        from .send_email import send_new_post_email
+        self.post.attachment.name = 'posts/attachments/infos.docx'
+        self.post.save()
+
+        send_new_post_email(self.post.id)
+
+        self.assertTrue(self.push_payloads()[0]['body'].endswith(': Hallo (📝 Word-Dokument)'))
+        html = self.smtp.call_args_list[0].kwargs['html_message']
+        self.assertIn('📝 Dieser Post enthält ein Word-Dokument', html)
+        self.assertNotIn('enthält ein Bild', html)
+
+    def test_new_post_push_mentions_excel_document(self):
+        from .send_email import send_new_post_email
+        self.post.attachment.name = 'posts/attachments/liste.xlsx'
+        self.post.save()
+
+        send_new_post_email(self.post.id)
+
+        self.assertTrue(self.push_payloads()[0]['body'].endswith(': Hallo (📈 Excel-Tabelle)'))
+        html = self.smtp.call_args_list[0].kwargs['html_message']
+        self.assertIn('📈 Dieser Post enthält eine Excel-Tabelle', html)
+
+    def test_new_post_push_without_extras(self):
+        from .send_email import send_new_post_email
+        send_new_post_email(self.post.id)
+        self.assertTrue(self.push_payloads()[0]['body'].endswith(': Hallo'))
+
     def test_post_response_respects_preferences(self):
         from .send_email import send_post_response_email
         response = PostResponse.objects.create(org=self.org, user=self.other, original_post=self.post, text='Antwort')

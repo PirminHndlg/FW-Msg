@@ -84,10 +84,10 @@
   <div class="chat-input-bar">
     <form id="chat-form" class="d-flex gap-2 align-items-end" enctype="multipart/form-data" without_spinner="true">
       {% csrf_token %}
-      <button type="button" id="image-attach-btn" class="btn btn-outline-secondary rounded-pill px-3" title="{% trans 'Bild oder PDF anhängen' %}">
+      <button type="button" id="image-attach-btn" class="btn btn-outline-secondary rounded-pill px-3" title="{% trans 'Bild oder Dokument anhängen' %}">
         <i class="bi bi-paperclip"></i>
       </button>
-      <input type="file" id="image-input" name="image" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf" class="visually-hidden" tabindex="-1">
+      <input type="file" id="image-input" name="image" accept="{{ attachment_accept }}" class="visually-hidden" tabindex="-1">
       {{ form.message }}
       <button type="submit" class="btn btn-primary rounded-pill px-3">
         <i class="bi bi-send"></i>

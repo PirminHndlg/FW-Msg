@@ -301,7 +301,7 @@ def format_mail_calendar_reminder_email(title, start, end, location, description
     }
     return render_to_string('mail/calendar_reminder.html', context)
 
-def format_new_post_email(post_title, post_text, author_name, post_date, has_image, has_survey, action_url, unsubscribe_url, user_name, org_name, image_url, org_color):
+def format_new_post_email(post_title, post_text, author_name, post_date, has_image, has_survey, action_url, unsubscribe_url, user_name, org_name, image_url, org_color, attachment_type=None):
     """Format email for new post notifications"""
     # Format the post date
     formatted_date = post_date.astimezone(timezone.get_current_timezone()).strftime('%d.%m.%Y %H:%M') if post_date else ''
@@ -317,6 +317,7 @@ def format_new_post_email(post_title, post_text, author_name, post_date, has_ima
         'post_date': formatted_date,
         'has_survey': has_survey,
         'has_image': has_image,
+        'attachment_type': attachment_type,
         'action_url': action_url,
         'unsubscribe_url': unsubscribe_url,
         'user_name': user_name,
@@ -552,6 +553,7 @@ def format_chat_new_message_email(
     message_text,
     has_image,
     group_name,
+    attachment_type=None,
     action_url,
     unsubscribe_url,
     user_name,
@@ -563,6 +565,7 @@ def format_chat_new_message_email(
         'sender_name': sender_name,
         'message_text': (message_text or '').strip(),
         'has_image': has_image,
+        'attachment_type': attachment_type,
         'group_name': group_name,
         'action_url': action_url,
         'unsubscribe_url': unsubscribe_url,
@@ -693,6 +696,20 @@ def send_new_post_email(post_id):
     # Email subject
     subject = f'Neuer Post: {post.title}'
 
+    # Attachments and survey are listed in the push text, e.g. "(📷 Bild, 📄 PDF)"
+    attachment_type = post.get_attachment_type()
+    push_extras = []
+    if post.image:
+        push_extras.append('📷 Bild')
+    if attachment_type == 'pdf':
+        push_extras.append('📄 PDF')
+    elif attachment_type == 'word':
+        push_extras.append('📝 Word-Dokument')
+    elif attachment_type == 'excel':
+        push_extras.append('📈 Excel-Tabelle')
+    if post.has_survey:
+        push_extras.append('📊 Umfrage')
+
     # Track successful sends
     successful_sends = 0
 
@@ -724,12 +741,13 @@ def send_new_post_email(post_id):
                 user_name=user_name,
                 org_name=org.name,
                 image_url=image_url,
-                org_color=org_color
+                org_color=org_color,
+                attachment_type=attachment_type,
             )
 
             push_content = f'Neuer Post von {author_name}: {post.title}'
-            if post.has_survey:
-                push_content += ' (enthält Umfrage)'
+            if push_extras:
+                push_content += f' ({", ".join(push_extras)})'
 
             sent = notify_user(
                 user, NotificationType.POST, subject,

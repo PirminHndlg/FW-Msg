@@ -12,8 +12,12 @@ from Global.send_email import (
 )
 
 # Short badge for push when the chat row has an attachment (no inline content).
-_IMAGE_NOTE_PLAIN = "📷 Bild"
-_PDF_NOTE_PLAIN = "📄 PDF"
+_ATTACHMENT_NOTES_PLAIN = {
+    "image": "📷 Bild",
+    "pdf": "📄 PDF",
+    "word": "📝 Word-Dokument",
+    "excel": "📈 Excel-Tabelle",
+}
 
 
 def _message_has_image(msg):
@@ -23,7 +27,7 @@ def _message_has_image(msg):
 def _chat_push_body(sender_user: User, msg) -> str:
     text = (msg.message or "").strip()
     has_img = _message_has_image(msg)
-    note = _PDF_NOTE_PLAIN if has_img and msg.is_pdf_attachment() else _IMAGE_NOTE_PLAIN
+    note = _ATTACHMENT_NOTES_PLAIN.get(msg.get_attachment_type(), "")
     if has_img and text:
         return f"💬 {sender_user}: {text} · {note}"
     if has_img:
@@ -63,6 +67,7 @@ def notify_users_about_new_direct_chat_message(direct_message_id, sender_user_id
         email_html = format_chat_new_message_email(
             message_text=direct_message.message,
             has_image=_message_has_image(direct_message),
+            attachment_type=direct_message.get_attachment_type(),
             group_name=None,
             **_chat_email_context(
                 org=org,
@@ -104,6 +109,7 @@ def notify_users_about_new_group_chat_message(group_message_id, sender_user_id):
         email_html = format_chat_new_message_email(
             message_text=group_message.message,
             has_image=_message_has_image(group_message),
+            attachment_type=group_message.get_attachment_type(),
             group_name=group_chat.name,
             **_chat_email_context(
                 org=org,

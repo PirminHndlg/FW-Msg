@@ -2466,6 +2466,34 @@ def serve_post_image(request, post_id):
 
 @login_required
 @required_person_cluster('posts')
+def serve_post_attachment(request, post_id):
+    post = get_object_or_404(Post2, id=post_id, org=request.user.org)
+    person_cluster = request.user.person_cluster
+    if person_cluster.view != 'O' and post.person_cluster.exists():
+        if person_cluster not in post.person_cluster.all():
+            return HttpResponseNotFound('Anhang nicht gefunden')
+    if not post.attachment or not os.path.exists(post.attachment.path):
+        return HttpResponseNotFound('Anhang nicht gefunden')
+
+    is_pdf = post.get_attachment_type() == 'pdf'
+    if is_pdf:
+        content_type = 'application/pdf'
+    else:
+        content_type = mimetypes.guess_type(post.attachment.name)[0] or 'application/octet-stream'
+    # PDFs open in the browser, Word and Excel documents are always downloaded
+    as_attachment = not is_pdf or request.GET.get('download') == '1'
+    response = FileResponse(
+        open(post.attachment.path, 'rb'),
+        content_type=content_type,
+        as_attachment=as_attachment,
+        filename=post.get_attachment_filename(),
+    )
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_required
+@required_person_cluster('posts')
 def serve_post_response_image(request, response_id):
     response = PostResponse.objects.get(id=response_id, org=request.user.org)
     post = response.original_post

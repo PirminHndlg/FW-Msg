@@ -1229,6 +1229,7 @@ class Post2(OrgModel):
     title = models.CharField(max_length=50, verbose_name=_('Post-Titel'), help_text=_('Titel des Posts'))
     text = models.TextField(verbose_name=_('Text'), help_text=_('Text des Posts'), null=True, blank=True)
     image = models.ImageField(upload_to='posts/', blank=True, null=True, verbose_name=_('Bild'), help_text=_('Bild des Posts'))
+    attachment = models.FileField(upload_to='posts/attachments/', blank=True, null=True, verbose_name=_('Anhang'), help_text=_('PDF-, Word- oder Excel-Dokument des Posts'))
     date = models.DateTimeField(auto_now_add=True, verbose_name=_('Erstellt am'))
     date_updated = models.DateTimeField(auto_now=True, verbose_name=_('Aktualisiert am'))
     has_survey = models.BooleanField(default=False, verbose_name=_('Umfrage'), help_text=_('Post enthält eine Umfrage'))
@@ -1242,6 +1243,22 @@ class Post2(OrgModel):
 
     def get_all_responses(self):
         return PostResponse.objects.filter(original_post=self)
+
+    def get_attachment_type(self):
+        """``"pdf"``, ``"word"``, ``"excel"`` or ``None`` (no attachment)."""
+        if not self.attachment or not self.attachment.name:
+            return None
+        ext = os.path.splitext(self.attachment.name)[1].lower()
+        if ext == '.pdf':
+            return 'pdf'
+        if ext in ('.xls', '.xlsx'):
+            return 'excel'
+        return 'word'
+
+    def get_attachment_filename(self):
+        if not self.attachment or not self.attachment.name:
+            return ''
+        return os.path.basename(self.attachment.name)
 
     class Meta:
         verbose_name = _('Post')

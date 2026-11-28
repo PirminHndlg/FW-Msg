@@ -11,7 +11,7 @@
 <div style="background:#f1f3f5;border-radius:1.1rem;border-bottom-left-radius:0.25rem;padding:16px 20px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:15px;">
     {% if has_image %}
     <p style="margin:0 0 10px 0;">
-        <span style="display:inline-block;background:#e7f5ff;color:#1864ab;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;">📷 Bild</span>
+        <span style="display:inline-block;background:#e7f5ff;color:#1864ab;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;">{% if attachment_type == "pdf" %}📄 PDF{% elif attachment_type == "word" %}📝 Word-Dokument{% elif attachment_type == "excel" %}📈 Excel-Tabelle{% else %}📷 Bild{% endif %}</span>
     </p>
     {% endif %}
     {% if message_text %}
@@ -33,7 +33,7 @@
 <div style="background:#f1f3f5;border-radius:1.1rem;border-bottom-left-radius:0.25rem;padding:16px 20px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:15px;">
     {% if has_image %}
     <p style="margin:0 0 10px 0;">
-        <span style="display:inline-block;background:#e7f5ff;color:#1864ab;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;">📷 Image</span>
+        <span style="display:inline-block;background:#e7f5ff;color:#1864ab;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;">{% if attachment_type == "pdf" %}📄 PDF{% elif attachment_type == "word" %}📝 Word document{% elif attachment_type == "excel" %}📈 Excel spreadsheet{% else %}📷 Image{% endif %}</span>
     </p>
     {% endif %}
     {% if message_text %}

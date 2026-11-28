@@ -41,7 +41,7 @@
     {% endif %}
 
     {% with response_count=post.get_response_count %}
-      {% if response_count or post.has_survey or post.image %}
+      {% if response_count or post.has_survey or post.image or post.attachment %}
         <div class="d-flex flex-wrap gap-3 mt-auto pt-3 small text-muted">
           {% if response_count %}
             <span><i class="bi bi-chat-left-text me-1"></i>{{ response_count }}</span>
@@ -51,6 +51,15 @@
           {% endif %}
           {% if post.image %}
             <span><i class="bi bi-image me-1"></i>{% trans 'Bild' %}</span>
+          {% endif %}
+          {% if post.attachment %}
+            {% if post.get_attachment_type == 'pdf' %}
+              <span><i class="bi bi-file-earmark-pdf me-1"></i>{% trans 'PDF' %}</span>
+            {% elif post.get_attachment_type == 'excel' %}
+              <span><i class="bi bi-file-earmark-excel me-1"></i>{% trans 'Excel' %}</span>
+            {% else %}
+              <span><i class="bi bi-file-earmark-word me-1"></i>{% trans 'Word' %}</span>
+            {% endif %}
           {% endif %}
         </div>
       {% endif %}
