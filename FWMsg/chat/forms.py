@@ -1,9 +1,12 @@
+from pathlib import Path
+
 from django import forms
 from PIL import Image
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 from .models import ChatDirect, ChatGroup
 from django.utils.translation import gettext_lazy as _
+from Global.forms import POST_ATTACHMENT_ACCEPT, validate_post_attachment
 
 
 class ChatDirectForm(forms.ModelForm):
@@ -45,17 +48,27 @@ class ChatGroupForm(forms.ModelForm):
 
 
 _PIL_FORMAT_EXTS = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "WEBP": ".webp"}
-CHAT_ATTACHMENT_ACCEPT = "image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf"
+CHAT_ATTACHMENT_ACCEPT = "image/jpeg,image/png,image/gif,image/webp," + POST_ATTACHMENT_ACCEPT
+_CHAT_OFFICE_EXTS = (".doc", ".docx", ".xls", ".xlsx")
 
 
 def validate_chat_attachment(upload):
-    """Accept images (JPG/PNG/GIF/WEBP) and PDFs, detected by content.
+    """Accept images (JPG/PNG/GIF/WEBP), PDFs and Word/Excel documents.
 
-    Sets ``upload.name`` to an extension matching the detected type so the
-    stored file is served with the right content type. Raises ValidationError
-    for anything else.
+    Images and PDFs are detected by content; Word/Excel need a matching
+    extension and content signature. Sets ``upload.name`` to an extension
+    matching the detected type so the stored file is served with the right
+    content type. Raises ValidationError for anything else.
     """
-    error = ValidationError(_('Nur Bilder (JPG, PNG, GIF, WEBP) oder PDF-Dateien erlaubt.'))
+    error = ValidationError(_('Nur Bilder (JPG, PNG, GIF, WEBP), PDF-, Word- oder Excel-Dateien erlaubt.'))
+    ext = Path(upload.name or "").suffix.lower()
+    if ext in _CHAT_OFFICE_EXTS:
+        try:
+            validate_post_attachment(upload)
+        except ValidationError:
+            raise error
+        upload.name = f"attachment{ext}"
+        return upload
     upload.seek(0)
     header = upload.read(5)
     upload.seek(0)

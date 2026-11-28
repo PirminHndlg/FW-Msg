@@ -8,7 +8,14 @@
     <p style="margin: 5px 0;"><span style="color: #666666;">Von:</span> <span style="font-weight: 500;">{{ author_name }}</span></p>
     <p style="margin: 5px 0;"><span style="color: #666666;">Erstellt am:</span> <span style="font-weight: 500;">{{ post_date }}</span></p>
     {% if has_image %}
-    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📸 Dieser Post enthält ein Bild</span></p>
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📷 Dieser Post enthält ein Bild</span></p>
+    {% endif %}
+    {% if attachment_type == 'pdf' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📄 Dieser Post enthält ein PDF-Dokument</span></p>
+    {% elif attachment_type == 'word' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📝 Dieser Post enthält ein Word-Dokument</span></p>
+    {% elif attachment_type == 'excel' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📈 Dieser Post enthält eine Excel-Tabelle</span></p>
     {% endif %}
     {% if has_survey %}
     <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📊 Dieser Post enthält eine Umfrage</span></p>
@@ -29,7 +36,14 @@
     <p style="margin: 5px 0;"><span style="color: #666666;">From:</span> <span style="font-weight: 500;">{{ author_name }}</span></p>
     <p style="margin: 5px 0;"><span style="color: #666666;">Created on:</span> <span style="font-weight: 500;">{{ post_date }}</span></p>
     {% if has_image %}
-    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📸 This post contains an image</span></p>
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📷 This post contains an image</span></p>
+    {% endif %}
+    {% if attachment_type == 'pdf' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📄 This post contains a PDF document</span></p>
+    {% elif attachment_type == 'word' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📝 This post contains a Word document</span></p>
+    {% elif attachment_type == 'excel' %}
+    <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📈 This post contains an Excel spreadsheet</span></p>
     {% endif %}
     {% if has_survey %}
     <p style="margin: 5px 0;"><span style="color: #666666; font-weight: 500;">📊 This post contains a survey</span></p>

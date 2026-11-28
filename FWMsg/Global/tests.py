@@ -2909,3 +2909,46 @@ class ChangeRequestTests(TestCase):
         change_request.save()
         
         self.assertEqual(change_request.get_change_type_display(), 'Einsatzstelle')
+
+
+class PostAttachmentValidationTests(TestCase):
+    """PDF/Word attachments of posts are checked by extension and content."""
+
+    def validate(self, name, content):
+        from django import forms as django_forms
+        from Global.forms import validate_post_attachment
+        try:
+            validate_post_attachment(SimpleUploadedFile(name, content))
+        except django_forms.ValidationError:
+            return False
+        return True
+
+    def test_accepts_pdf_docx_and_doc(self):
+        self.assertTrue(self.validate('a.pdf', b'%PDF-1.7 ...'))
+        self.assertTrue(self.validate('a.DOCX', b'PK\x03\x04 ...'))
+        self.assertTrue(self.validate('a.doc', b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 ...'))
+
+    def test_accepts_xlsx_and_xls(self):
+        self.assertTrue(self.validate('a.xlsx', b'PK\x03\x04 ...'))
+        self.assertTrue(self.validate('a.XLS', b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 ...'))
+        self.assertFalse(self.validate('a.xlsx', b'%PDF-1.7'))
+
+    def test_rejects_other_extensions(self):
+        self.assertFalse(self.validate('a.exe', b'%PDF-1.7'))
+        self.assertFalse(self.validate('a.html', b'<html>'))
+
+    def test_rejects_content_not_matching_extension(self):
+        self.assertFalse(self.validate('a.pdf', b'<html><script>'))
+        self.assertFalse(self.validate('a.docx', b'%PDF-1.7'))
+
+    def test_attachment_type(self):
+        from Global.models import Post2
+        post = Post2()
+        self.assertIsNone(post.get_attachment_type())
+        post.attachment.name = 'posts/attachments/Infos.PDF'
+        self.assertEqual(post.get_attachment_type(), 'pdf')
+        self.assertEqual(post.get_attachment_filename(), 'Infos.PDF')
+        post.attachment.name = 'posts/attachments/Infos.docx'
+        self.assertEqual(post.get_attachment_type(), 'word')
+        post.attachment.name = 'posts/attachments/Liste.xlsx'
+        self.assertEqual(post.get_attachment_type(), 'excel')

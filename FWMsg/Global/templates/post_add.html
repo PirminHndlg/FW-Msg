@@ -54,6 +54,15 @@
                 {% endif %}
             </div>
 
+            <div class="form-group mb-3">
+                <label class="form-label" for="{{ form.attachment.id_for_label }}">{% trans "Dokument (PDF, Word oder Excel)" %}</label>
+                {{ form.attachment|add_class:"form-control" }}
+                {% if form.attachment.errors %}
+                    <div class="invalid-feedback d-block">{{ form.attachment.errors }}</div>
+                {% endif %}
+                <small class="form-text text-muted">{% trans "Erlaubt sind .pdf, .doc, .docx, .xls und .xlsx (max. 10MB)" %}</small>
+            </div>
+
             {% if form.person_cluster|length > 1 %}
             <div class="form-group mb-3">
                 <label class="form-label">{% trans "Für Benutzergruppen" %}</label>

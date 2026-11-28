@@ -52,6 +52,24 @@
           </a>
         {% endif %}
 
+        {% if post.attachment %}
+          {% with attachment_type=post.get_attachment_type %}
+            <div class="d-flex align-items-center gap-3 mt-3 p-3 border rounded-3">
+              <i class="bi {% if attachment_type == 'pdf' %}bi-file-earmark-pdf text-danger{% elif attachment_type == 'excel' %}bi-file-earmark-excel text-success{% else %}bi-file-earmark-word text-primary{% endif %} fs-2 flex-shrink-0"></i>
+              <div class="flex-grow-1" style="min-width: 0;">
+                <div class="fw-medium text-truncate">{{ post.get_attachment_filename }}</div>
+                <small class="text-muted">{% if attachment_type == 'pdf' %}{% trans 'PDF-Dokument' %}{% elif attachment_type == 'excel' %}{% trans 'Excel-Tabelle' %}{% else %}{% trans 'Word-Dokument' %}{% endif %}</small>
+              </div>
+              <div class="d-flex gap-2 flex-shrink-0">
+                {% if attachment_type == 'pdf' %}
+                  <a href="{% url 'serve_post_attachment' post.id %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3" title="{% trans 'Öffnen' %}" aria-label="{% trans 'Öffnen' %}"><i class="bi bi-eye"></i></a>
+                {% endif %}
+                <a href="{% url 'serve_post_attachment' post.id %}?download=1" class="btn btn-sm btn-outline-primary rounded-3" title="{% trans 'Herunterladen' %}" aria-label="{% trans 'Herunterladen' %}"><i class="bi bi-download"></i></a>
+              </div>
+            </div>
+          {% endwith %}
+        {% endif %}
+
         {# Umfrage: Antworten als Balken mit Prozent, Stimmen und Avataren #}
         {% if post.has_survey and post.survey_question %}
           <div class="post-poll mt-4">

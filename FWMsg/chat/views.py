@@ -35,6 +35,7 @@ from .forms import (
     ChatGroupForm,
     SendDirectMessageForm,
     SendGroupMessageForm,
+    CHAT_ATTACHMENT_ACCEPT,
     validate_chat_attachment,
 )
 from .models import ChatDirect, ChatGroup, ChatMessageDirect, ChatMessageGroup
@@ -90,11 +91,20 @@ def _find_existing_direct_chat(org, current_user, other_user):
     return existing_chat.first()
 
 
+_CHAT_OFFICE_CONTENT_TYPES = {
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
 @login_required
 def serve_chat_image(request, image_identifier):
-    """Serve a chat attachment (image or PDF) by opaque UUID (members of that chat only).
+    """Serve a chat attachment (image or document) by opaque UUID (members of that chat only).
 
-    ``?download=1`` sends it as a download instead of inline.
+    ``?download=1`` sends images/PDFs as a download instead of inline;
+    Word/Excel documents are always downloaded.
 
     Uses DB lookup + stored ``ImageField.path`` — no user-controlled path segments,
     so path traversal is not possible via the URL.
@@ -126,20 +136,27 @@ def serve_chat_image(request, image_identifier):
     if not full_path.is_file():
         return HttpResponseNotFound()
 
-    if msg.is_pdf_attachment():
+    attachment_type = msg.get_attachment_type()
+    if attachment_type == "pdf":
         content_type = "application/pdf"
         ext = ".pdf"
     else:
-        content_type = (
-            mimetypes.guess_type(str(full_path))[0] or "application/octet-stream"
-        )
         ext = full_path.suffix.lower()
-    return FileResponse(
+        content_type = (
+            _CHAT_OFFICE_CONTENT_TYPES.get(ext)
+            or mimetypes.guess_type(str(full_path))[0]
+            or "application/octet-stream"
+        )
+    # Word/Excel cannot be shown in the browser and are always downloaded.
+    as_attachment = attachment_type in ("word", "excel") or request.GET.get("download") == "1"
+    response = FileResponse(
         full_path.open("rb"),
         content_type=content_type,
-        as_attachment=request.GET.get("download") == "1",
+        as_attachment=as_attachment,
         filename=f"chat-{image_identifier}{ext}",
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @login_required
@@ -245,6 +262,7 @@ def chat_direct(request, identifier):
         'form': form,
         'other_users': other_users,
         'initial_ampel': initial_ampel,
+        'attachment_accept': CHAT_ATTACHMENT_ACCEPT,
     }
     context = check_organization_context(request, context)
     return render(request, 'chat-direct.html', context)
@@ -301,6 +319,7 @@ def chat_group(request, identifier):
         'form': form,
         'is_creator': is_creator,
         'non_members': non_members,
+        'attachment_accept': CHAT_ATTACHMENT_ACCEPT,
     }
     context = check_organization_context(request, context)
     return render(request, 'chat-group.html', context)

@@ -7,8 +7,38 @@ from .models import Ampel2, BewerberKommentar, Feedback, PersonCluster, Post2, N
 from django.utils.translation import gettext_lazy as _
 from Global.send_email import send_new_post_email
 from django.forms.widgets import HiddenInput
+import os
 import uuid
 from typing import Any
+
+
+POST_ATTACHMENT_ACCEPT = (
+    ".pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,"
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document,"
+    "application/vnd.ms-excel,"
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+)
+# Expected leading bytes per extension: PDF, ZIP (docx/xlsx) and OLE2 (legacy doc/xls).
+_POST_ATTACHMENT_MAGIC = {
+    '.pdf': b'%PDF-',
+    '.docx': b'PK\x03\x04',
+    '.doc': b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',
+    '.xlsx': b'PK\x03\x04',
+    '.xls': b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',
+}
+
+
+def validate_post_attachment(upload):
+    """Accept PDF, Word (doc/docx) and Excel (xls/xlsx) documents, checked by extension and content."""
+    ext = os.path.splitext(upload.name)[1].lower()
+    magic = _POST_ATTACHMENT_MAGIC.get(ext)
+    if magic is None:
+        raise forms.ValidationError(_('Nur PDF-, Word- oder Excel-Dokumente (.pdf, .doc, .docx, .xls, .xlsx) erlaubt.'))
+    upload.seek(0)
+    header = upload.read(len(magic))
+    upload.seek(0)
+    if header != magic:
+        raise forms.ValidationError(_('Die Datei ist kein gültiges PDF-, Word- oder Excel-Dokument.'))
 
 
 class ActivePersonClusterFormMixin:
@@ -155,7 +185,7 @@ class AddPostForm(ActivePersonClusterFormMixin, forms.ModelForm):
     
     class Meta:
         model = Post2
-        fields = ['title', 'text', 'image', 'has_survey', 'person_cluster']
+        fields = ['title', 'text', 'image', 'attachment', 'has_survey', 'person_cluster']
         widgets = {
             'text': forms.Textarea(attrs={'rows': 10}),
             'person_cluster': forms.CheckboxSelectMultiple(),
@@ -169,6 +199,8 @@ class AddPostForm(ActivePersonClusterFormMixin, forms.ModelForm):
         self.fields['text'].widget.attrs.update({'placeholder': _('Inhalt des Beitrags')})
         self.fields['image'].required = False
         self.fields['image'].widget.attrs.update({'class': 'form-control', 'accept': 'image/*', 'id': 'id_image'})
+        self.fields['attachment'].required = False
+        self.fields['attachment'].widget.attrs.update({'class': 'form-control', 'accept': POST_ATTACHMENT_ACCEPT, 'id': 'id_attachment'})
         self.fields['person_cluster'].widget.attrs.update({'class': 'form-check-input'})
 
         # Get all person clusters
@@ -204,6 +236,17 @@ class AddPostForm(ActivePersonClusterFormMixin, forms.ModelForm):
         
         if image and image.size > 10 * 1024 * 1024: # 10MB
             self.add_error('image', _('Das Bild darf nicht größer als 10MB sein'))
+
+        attachment = cleaned_data.get('attachment')
+        # ``False`` means "clear", an already stored file has no ``content_type``
+        if attachment and hasattr(attachment, 'content_type'):
+            if attachment.size > 10 * 1024 * 1024: # 10MB
+                self.add_error('attachment', _('Der Anhang darf nicht größer als 10MB sein'))
+            else:
+                try:
+                    validate_post_attachment(attachment)
+                except forms.ValidationError as e:
+                    self.add_error('attachment', e)
             
         if has_survey:
             # Survey question is required if has_survey is checked

@@ -267,7 +267,8 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
     function fillDeletePreview(wrapper) {
         if (!deletePreview) return;
         const text = wrapper ? getMessageRawText(wrapper) : '';
-        const pdf = wrapper ? wrapper.querySelector('.chat-bubble-file') : null;
+        const file = wrapper ? wrapper.querySelector('.chat-bubble-file') : null;
+        const fileInfo = file ? CHAT_DOCUMENT_TYPES[file.dataset.attachmentType || 'pdf'] : null;
         const img = wrapper ? wrapper.querySelector('img.chat-bubble-image') : null;
 
         const textEl = document.getElementById('chat-delete-text');
@@ -278,15 +279,18 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
 
         if (textEl) textEl.textContent = text || '';
         if (attachEl) {
-            attachEl.classList.toggle('d-none', !pdf && !img);
+            attachEl.classList.toggle('d-none', !file && !img);
             thumb.classList.toggle('d-none', !img);
             thumb.src = img ? img.src : '';
-            icon.classList.toggle('d-none', !pdf);
-            label.textContent = pdf
-                ? (deleteModalEl.dataset.labelPdf || 'PDF-Dokument angehängt')
+            icon.classList.toggle('d-none', !file);
+            if (fileInfo) {
+                icon.className = `bi ${fileInfo.icon}-fill chat-delete-attachment-icon chat-file-${fileInfo.type}`;
+            }
+            label.textContent = fileInfo
+                ? (deleteModalEl.dataset[fileInfo.labelKey] || fileInfo.label + ' angehängt')
                 : (deleteModalEl.dataset.labelImage || 'Bild angehängt');
         }
-        deletePreview.classList.toggle('d-none', !text && !pdf && !img);
+        deletePreview.classList.toggle('d-none', !text && !file && !img);
     }
 
     function deleteMessage(messageId) {
@@ -353,8 +357,19 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
     }
 
-    function isPdfFile(f) {
-        return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+    // Document attachments (shown as file card instead of an image).
+    const CHAT_DOCUMENT_TYPES = {
+        pdf: { type: 'pdf', icon: 'bi-file-earmark-pdf', label: 'PDF-Dokument', short: 'PDF', labelKey: 'labelPdf' },
+        word: { type: 'word', icon: 'bi-file-earmark-word', label: 'Word-Dokument', short: 'Word', labelKey: 'labelWord' },
+        excel: { type: 'excel', icon: 'bi-file-earmark-excel', label: 'Excel-Tabelle', short: 'Excel', labelKey: 'labelExcel' },
+    };
+
+    function documentTypeOfFile(f) {
+        const name = f.name || '';
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(name)) return CHAT_DOCUMENT_TYPES.pdf;
+        if (/\.docx?$/i.test(name)) return CHAT_DOCUMENT_TYPES.word;
+        if (/\.xlsx?$/i.test(name)) return CHAT_DOCUMENT_TYPES.excel;
+        return null;
     }
 
     function hasImageSelected() {
@@ -523,16 +538,21 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
             }
             let previewEl;
             previewObjectUrl = URL.createObjectURL(f);
-            if (isPdfFile(f)) {
-                // Card with icon, name and size; click opens the PDF in a new tab.
-                previewEl = document.createElement('a');
-                previewEl.href = previewObjectUrl;
-                previewEl.target = '_blank';
-                previewEl.rel = 'noopener';
+            const docType = documentTypeOfFile(f);
+            if (docType) {
+                // Card with icon, name and size; click opens a PDF in a new tab.
+                if (docType.type === 'pdf') {
+                    previewEl = document.createElement('a');
+                    previewEl.href = previewObjectUrl;
+                    previewEl.target = '_blank';
+                    previewEl.rel = 'noopener';
+                    previewEl.title = 'Vorschau öffnen';
+                } else {
+                    previewEl = document.createElement('span');
+                }
                 previewEl.className = 'chat-file-preview align-top';
-                previewEl.title = 'Vorschau öffnen';
                 const icon = document.createElement('i');
-                icon.className = 'bi bi-file-earmark-pdf-fill chat-file-preview-icon';
+                icon.className = `bi ${docType.icon}-fill chat-file-preview-icon chat-file-${docType.type}`;
                 const info = document.createElement('span');
                 info.className = 'chat-file-preview-info';
                 const name = document.createElement('span');
@@ -540,7 +560,7 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
                 name.textContent = f.name;
                 const meta = document.createElement('span');
                 meta.className = 'chat-file-preview-meta';
-                meta.textContent = 'PDF · ' + formatFileSize(f.size);
+                meta.textContent = docType.short + ' · ' + formatFileSize(f.size);
                 info.appendChild(name);
                 info.appendChild(meta);
                 previewEl.appendChild(icon);
@@ -890,10 +910,15 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
                 </div>
             </div>`;
         }
-        if (msg.image_url && msg.attachment_type === 'pdf') {
+        const docType = CHAT_DOCUMENT_TYPES[msg.attachment_type];
+        if (msg.image_url && docType) {
             const url = escapeHtml(msg.image_url);
-            html += `<div class="chat-bubble-file">
-                <a href="${url}" target="_blank" rel="noopener" class="chat-bubble-file-open"><i class="bi bi-file-earmark-pdf"></i><span>PDF-Dokument</span></a>
+            // Word/Excel are always served as download; only PDFs open in a new tab.
+            const openAttrs = docType.type === 'pdf'
+                ? `href="${url}" target="_blank" rel="noopener"`
+                : `href="${url}?download=1"`;
+            html += `<div class="chat-bubble-file" data-attachment-type="${docType.type}">
+                <a ${openAttrs} class="chat-bubble-file-open"><i class="bi ${docType.icon}"></i><span>${docType.label}</span></a>
                 <a href="${url}?download=1" class="chat-bubble-file-download" title="Herunterladen" aria-label="Herunterladen"><i class="bi bi-download"></i></a>
             </div>`;
         } else if (msg.image_url) {

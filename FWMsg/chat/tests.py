@@ -778,6 +778,10 @@ class SendMessageGroupViewTest(ChatBaseTest):
 # ===========================================================================
 
 _PDF_BYTES = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+_ZIP_BYTES = b"PK\x03\x04" + b"\x00" * 26  # docx/xlsx container header
+_OLE_BYTES = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 24  # legacy doc/xls header
+_DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _png_bytes():
@@ -873,6 +877,73 @@ class ChatAttachmentTest(ChatBaseTest):
         self.login(self.bob)
         response = self.client.get(msg.get_image_public_url())
         self.assertEqual(response["Content-Type"], "application/pdf")
+
+    @patch_tasks
+    def test_word_and_excel_uploads_return_document_payload(self, *mocks):
+        self.login(self.alice)
+        cases = [
+            ("brief.docx", _ZIP_BYTES, _DOCX_TYPE, "word", ".docx"),
+            ("alt.doc", _OLE_BYTES, "application/msword", "word", ".doc"),
+            ("liste.XLSX", _ZIP_BYTES, _XLSX_TYPE, "excel", ".xlsx"),
+            ("alt.xls", _OLE_BYTES, "application/vnd.ms-excel", "excel", ".xls"),
+        ]
+        for name, content, content_type, kind, ext in cases:
+            with self.subTest(name=name):
+                response = self._post_file(self.direct_url, name, content, content_type)
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual(data["attachment_type"], kind)
+                msg = ChatMessageDirect.objects.get(pk=data["id"])
+                self.assertTrue(msg.image.name.endswith(ext))
+                self.assertTrue(msg.is_document_attachment())
+
+    @patch_tasks
+    def test_office_file_with_wrong_content_rejected(self, *mocks):
+        self.login(self.alice)
+        response = self._post_file(self.group_url, "brief.docx", b"<html><script>", _DOCX_TYPE)
+        self.assertEqual(response.status_code, 400)
+        response = self._post_file(self.group_url, "liste.xlsx", _PDF_BYTES, _XLSX_TYPE)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ChatMessageGroup.objects.filter(chat=self.group).exists())
+
+    @patch_tasks
+    def test_word_always_served_as_download(self, *mocks):
+        self.login(self.alice)
+        data = self._post_file(self.direct_url, "brief.docx", _ZIP_BYTES, _DOCX_TYPE).json()
+
+        self.login(self.bob)
+        response = self.client.get(data["image_url"])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], _DOCX_TYPE)
+        self.assertTrue(response["Content-Disposition"].startswith("attachment"))
+        self.assertIn(".docx", response["Content-Disposition"])
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+
+    @patch_tasks
+    def test_chat_page_renders_excel_card(self, *mocks):
+        self.login(self.alice)
+        data = self._post_file(self.group_url, "liste.xlsx", _ZIP_BYTES, _XLSX_TYPE).json()
+        response = self.client.get(reverse("chat_group", args=[self.group.get_identifier()]))
+        self.assertContains(response, 'data-attachment-type="excel"')
+        self.assertContains(response, "bi-file-earmark-excel")
+        self.assertContains(response, data["image_url"] + "?download=1")
+        self.assertContains(response, ".xlsx")  # accept attribute of the file input
+
+    def test_push_body_names_attachment_type(self):
+        from chat.tasks import _chat_push_body
+        for name, content, note in [
+            ("pic.png", _png_bytes(), "📷 Bild"),
+            ("doc.pdf", _PDF_BYTES, "📄 PDF"),
+            ("brief.docx", _ZIP_BYTES, "📝 Word-Dokument"),
+            ("liste.xlsx", _ZIP_BYTES, "📈 Excel-Tabelle"),
+        ]:
+            with self.subTest(name=name):
+                msg = ChatMessageDirect(chat=self.chat, user=self.alice, org=self.org, message="")
+                msg.image.save(name, SimpleUploadedFile(name, content), save=False)
+                msg.save()
+                self.assertEqual(_chat_push_body(self.alice, msg), f"💬 {self.alice}: {note}")
+                msg.message = "Hi"
+                self.assertEqual(_chat_push_body(self.alice, msg), f"💬 {self.alice}: Hi · {note}")
 
     @patch_tasks
     def test_chat_page_renders_pdf_links(self, *mocks):
@@ -1537,3 +1608,17 @@ class ChatEmailTemplateTests(TestCase):
         self.assertIn('📷 Bild', html)
         self.assertIn('📷 Image', html)
 
+    def test_message_email_shows_document_badge_bilingual(self):
+        from Global.send_email import format_chat_new_message_email
+
+        for attachment_type, de, en in [
+            ('pdf', '📄 PDF', '📄 PDF'),
+            ('word', '📝 Word-Dokument', '📝 Word document'),
+            ('excel', '📈 Excel-Tabelle', '📈 Excel spreadsheet'),
+        ]:
+            with self.subTest(attachment_type=attachment_type):
+                kwargs = {**self._BASE_KWARGS, 'has_image': True, 'message_text': '', 'attachment_type': attachment_type}
+                html = format_chat_new_message_email(**kwargs)
+                self.assertIn(de, html)
+                self.assertIn(en, html)
+                self.assertNotIn('📷', html)
