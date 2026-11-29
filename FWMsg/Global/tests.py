@@ -838,6 +838,21 @@ class BilderViewsTests(TestCase):
         response = self.client.get(reverse('bilder'))
         self.assertEqual(response.status_code, 302)
 
+    def test_toggle_reaction_requires_post(self):
+        """Reactions change data: a GET request (e.g. a link) must not toggle them"""
+        from Global.models import BilderReaction
+        emoji = BilderReaction.EMOJI_CHOICES[0][0]
+        url = reverse('toggle_reaction_to_bild', args=[self.bilder.id, emoji])
+        self.client.force_login(self.user)
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(BilderReaction.objects.filter(bilder=self.bilder, user=self.user).exists())
+
+        response = self.client.post(url)
+        self.assertEqual(response.json()['action'], 'added')
+        self.assertTrue(BilderReaction.objects.filter(bilder=self.bilder, user=self.user, emoji=emoji).exists())
+
     @patch('Global.views.send_image_uploaded_email_task.apply_async')
     def test_bild_upload_success(self, mock_email_task):
         self.client.force_login(self.user)
@@ -1448,7 +1463,7 @@ class DokumentViewsTests(TestCase):
             color=self.doc_color
         )
         
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': empty_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1458,7 +1473,7 @@ class DokumentViewsTests(TestCase):
 
     def test_remove_ordner_fails_not_empty(self):
         """Test that non-empty folders cannot be deleted"""
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': self.doc_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1468,7 +1483,7 @@ class DokumentViewsTests(TestCase):
 
     def test_remove_ordner_not_found(self):
         """Test deleting non-existent folder"""
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': 99999}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1482,13 +1497,21 @@ class DokumentViewsTests(TestCase):
             ordner_name="Other Org Folder"
         )
         
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': other_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
         
         # Check that folder was not deleted
         self.assertTrue(Ordner2.objects.filter(id=other_folder.id).exists())
+
+    def test_remove_ordner_permission_denied(self):
+        """Only org users can delete folders (like add_ordner)"""
+        empty_folder = Ordner2.objects.create(ordner_name="Empty", org=self.org)
+        self.client.force_login(self.freiwillige_user)
+        response = self.client.post(reverse('remove_ordner'), data={'ordner_id': empty_folder.id})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Ordner2.objects.filter(id=empty_folder.id).exists())
 
     def test_different_person_cluster_views_access(self):
         """Test access from different PersonCluster views"""

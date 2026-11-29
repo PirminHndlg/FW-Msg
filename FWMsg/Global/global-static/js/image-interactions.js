@@ -5,9 +5,16 @@
 
 function interactionButtonPressed(button) {
     const url = button.getAttribute("data-interaction-url");
+    const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    const csrfToken = csrfInput ? csrfInput.value : (csrfMatch ? decodeURIComponent(csrfMatch[1]) : '');
     
-    // fetch to the URL (GET request)
-    fetch(url)
+    // The view only accepts POST with the CSRF token (changes data)
+    fetch(url, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken },
+        credentials: 'same-origin',
+    })
     .then(response => response.json())
     .then(data => {
         if (data.success) {

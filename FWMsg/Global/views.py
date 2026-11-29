@@ -56,6 +56,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from uuid import UUID
 import uuid
@@ -804,11 +805,12 @@ def _handle_reaction_toggle(bild, user, emoji):
 
 @login_required
 @required_person_cluster('bilder')
+@require_POST
 def toggle_reaction_to_bild(request, bild_id, emoji):
-    """Toggle an emoji reaction on a Bilder2 object. Each user can only have one reaction per image."""
-    if request.method != 'GET':
-        messages.error(request, 'Ungültige Anfrage')
-        return redirect('bilder')
+    """Toggle an emoji reaction on a Bilder2 object. Each user can only have one reaction per image.
+
+    POST only (with CSRF token): a GET link must not change data.
+    """
 
     # Validate emoji
     if not _validate_emoji(emoji):
@@ -1192,6 +1194,7 @@ def remove_dokument(request):
 
 @login_required
 @required_person_cluster('dokumente')
+@required_role('O')
 def remove_ordner(request):
     if request.method == 'POST':
         ordner_id = request.POST.get('ordner_id')
