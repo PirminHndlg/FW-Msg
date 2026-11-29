@@ -150,9 +150,10 @@
 
   function showError(msg) {
     clearInterval(progressInterval);
-    // escHtml prevents injecting HTML from a crafted server error message
-    loadingState.innerHTML =
-      `<div class="alert alert-danger m-3"><i class="bi bi-exclamation-triangle-fill me-2"></i>${escHtml(msg)}</div>`;
+    // msg may come from the server: inserted as text, never parsed as HTML
+    loadingState.replaceChildren(
+      h('div', { class: 'alert alert-danger m-3' }, h('i', { class: 'bi bi-exclamation-triangle-fill me-2' }), msg)
+    );
   }
 
   // ── Utilities ─────────────────────────────────────────────────────
@@ -161,19 +162,24 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
-  // Safe for innerHTML (text nodes) — escapes &, <, >
-  function escHtml(str) {
-    const d = document.createElement('div');
-    d.appendChild(document.createTextNode(String(str || '')));
-    return d.innerHTML;
+  // Creates a DOM element. attrs are set with setAttribute, keys like onClick /
+  // onInput become event listeners, null/undefined/false values are skipped.
+  // Children are nodes or strings (text nodes): nothing is parsed as HTML.
+  function h(tag, attrs = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === null || value === undefined || value === false) continue;
+      if (/^on[A-Z]/.test(key) && typeof value === 'function') {
+        el.addEventListener(key.slice(2).toLowerCase(), value);
+      } else {
+        el.setAttribute(key, value);
+      }
+    }
+    el.append(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+    return el;
   }
 
-  // Safe for HTML attribute values inside "…" — additionally escapes "
-  function escAttr(str) {
-    return escHtml(str).replace(/"/g, '&quot;');
-  }
-
-  // Validate that a value is a safe integer (guards onclick / href / id sinks)
+  // Validate that a value is a safe integer (guards href / id sinks)
   function safeId(val) {
     const n = parseInt(val, 10);
     if (!Number.isFinite(n) || String(n) !== String(val)) {
@@ -231,108 +237,92 @@
     const container = document.getElementById('dynamicContent');
 
     if (!users.length || !aufgaben.length) {
-      container.innerHTML =
-        '<p class="text-muted text-center py-5">' +
-        '<i class="bi bi-inbox me-2"></i>{% trans "Keine Daten vorhanden." %}</p>';
+      container.replaceChildren(
+        h('p', { class: 'text-muted text-center py-5' },
+          h('i', { class: 'bi bi-inbox me-2' }), '{% trans "Keine Daten vorhanden." %}')
+      );
       return;
     }
 
-    const thead = buildHeader(aufgaben);
-    const tbody = users.map(u => buildRow(u, aufgaben, user_aufgaben_assigned, user_aufgaben_eligible, today)).join('');
+    container.replaceChildren(
+      h('div', { class: 'table-scroll-viewport' },
+        h('table', { id: 'aufgaben-table', class: 'table table-sm align-middle table-borderless mb-0' },
+          h('thead', {}, buildHeader(aufgaben)),
+          h('tbody', {},
+            users.map(u => buildRow(u, aufgaben, user_aufgaben_assigned, user_aufgaben_eligible, today)),
+            h('tr', { class: 'h-100' })
+          )
+        )
+      )
+    );
+  }
 
-    container.innerHTML = `
-      <div class="table-scroll-viewport">
-        <table id="aufgaben-table"
-               class="table table-sm align-middle table-borderless mb-0">
-          <thead>${thead}</thead>
-          <tbody>${tbody}<tr class="h-100"></tr></tbody>
-        </table>
-      </div>`;
+  function tooltip(title) {
+    return { 'data-bs-toggle': 'tooltip', 'data-bs-placement': 'top', 'data-bs-title': title };
   }
 
   function buildHeader(aufgaben) {
-    const thCols = aufgaben.map(a => {
-      const desc = a.beschreibung
-        ? `<span data-bs-toggle="tooltip" data-bs-placement="top"
-                  data-bs-title="${escAttr(a.beschreibung)}"
-                  class="text-muted ms-1" style="cursor:help;">
-             <i class="bi bi-info-circle"></i>
-           </span>`
-        : '';
-      const upload = a.mitupload
-        ? `<i class="bi bi-file-earmark-arrow-up text-success ms-1"
-               data-bs-toggle="tooltip" data-bs-placement="top"
-               data-bs-title="Erfordert Dateiupload"></i>`
-        : '';
-      const repeat = a.wiederholung
-        ? `<i class="bi bi-repeat text-primary ms-1"
-               data-bs-toggle="tooltip" data-bs-placement="top"
-               data-bs-title="Mit Wiederholung"></i>`
-        : '';
-      return `
-        <th class="text-center fw-normal small p-2 border-end border-bottom"
-            style="min-width:90px;max-width:130px;white-space:normal;word-break:break-word;
-                   box-shadow:2px 2px 0 0 #dee2e6;">
-          ${escHtml(a.name)}${desc}${upload}${repeat}
-        </th>`;
-    }).join('');
+    const thCols = aufgaben.map(a => h('th', {
+        class: 'text-center fw-normal small p-2 border-end border-bottom',
+        style: 'min-width:90px;max-width:130px;white-space:normal;word-break:break-word;box-shadow:2px 2px 0 0 #dee2e6;',
+      },
+      a.name,
+      a.beschreibung
+        ? h('span', { ...tooltip(a.beschreibung), class: 'text-muted ms-1', style: 'cursor:help;' }, h('i', { class: 'bi bi-info-circle' }))
+        : null,
+      a.mitupload ? h('i', { class: 'bi bi-file-earmark-arrow-up text-success ms-1', ...tooltip('Erfordert Dateiupload') }) : null,
+      a.wiederholung ? h('i', { class: 'bi bi-repeat text-primary ms-1', ...tooltip('Mit Wiederholung') }) : null
+    ));
 
-    return `
-      <tr>
-        <th class="p-2 border-end border-bottom fw-semibold"
-            style="min-width:170px;box-shadow:2px 2px 0 0 #dee2e6;">
-          <div class="input-group input-group-sm flex-nowrap rounded-pill border shadow-sm bg-white align-items-center"
-               style="min-width:150px;">
-            <span class="input-group-text bg-transparent border-0 pe-0">
-              <i class="bi bi-search text-secondary"></i>
-            </span>
-            <input id="userSearch" type="text"
-                   class="form-control border-0 bg-white px-1"
-                   style="box-shadow:none;font-size:.9em;"
-                   placeholder="{% trans 'Suchen...' %}"
-                   autocomplete="off"
-                   oninput="searchRows(this.value)">
-            <button class="btn btn-link text-decoration-none ps-0" type="button"
-                    onclick="document.getElementById('userSearch').value='';searchRows('');"
-                    aria-label="{% trans 'Suche zurücksetzen' %}">
-              <i class="bi bi-x-circle text-danger"></i>
-            </button>
-          </div>
-        </th>
-        ${thCols}
-      </tr>`;
+    const searchInput = h('input', {
+      id: 'userSearch',
+      type: 'text',
+      class: 'form-control border-0 bg-white px-1',
+      style: 'box-shadow:none;font-size:.9em;',
+      placeholder: "{% trans 'Suchen...' %}",
+      autocomplete: 'off',
+      onInput: e => window.searchRows(e.target.value),
+    });
+
+    return h('tr', {},
+      h('th', { class: 'p-2 border-end border-bottom fw-semibold', style: 'min-width:170px;box-shadow:2px 2px 0 0 #dee2e6;' },
+        h('div', { class: 'input-group input-group-sm flex-nowrap rounded-pill border shadow-sm bg-white align-items-center', style: 'min-width:150px;' },
+          h('span', { class: 'input-group-text bg-transparent border-0 pe-0' }, h('i', { class: 'bi bi-search text-secondary' })),
+          searchInput,
+          h('button', {
+            class: 'btn btn-link text-decoration-none ps-0',
+            type: 'button',
+            'aria-label': "{% trans 'Suche zurücksetzen' %}",
+            onClick: () => { searchInput.value = ''; window.searchRows(''); },
+          }, h('i', { class: 'bi bi-x-circle text-danger' }))
+        )
+      ),
+      thCols
+    );
   }
 
   function buildRow(user, aufgaben, assigned, eligible, today) {
     const userAssigned = assigned[user.id] || {};
     const eligibleSet  = new Set(eligible[user.id] || []);
-    const name = escHtml(`${user.first_name} ${user.last_name}`.trim() || user.username);
+    const name = `${user.first_name} ${user.last_name}`.trim() || user.username;
 
     const cells = aufgaben.map(a => {
       const ua = userAssigned[a.id];
       if (ua)                        return buildCell(ua, today);
-      if (eligibleSet.has(a.id))     return `<td class="text-center p-1 text-muted" style="font-size:.8rem;">—</td>`;
-      return `<td class="text-center p-1">
-                <i class="bi bi-x-lg text-danger opacity-25"
-                   data-bs-toggle="tooltip"
-                   data-bs-title="Aufgabe nicht für diese Benutzergruppe"></i>
-              </td>`;
-    }).join('');
+      if (eligibleSet.has(a.id))     return h('td', { class: 'text-center p-1 text-muted', style: 'font-size:.8rem;' }, '—');
+      return h('td', { class: 'text-center p-1' },
+        h('i', { class: 'bi bi-x-lg text-danger opacity-25', 'data-bs-toggle': 'tooltip', 'data-bs-title': 'Aufgabe nicht für diese Benutzergruppe' }));
+    });
 
-    return `
-      <tr class="border-bottom"
-          data-search-term="${escAttr(user.first_name)} ${escAttr(user.last_name)}">
-        <td class="fw-semibold small p-2 border-end"
-            style="min-width:170px;box-shadow:2px 2px 0 0 #dee2e6;">
-          ${name}
-        </td>
-        ${cells}
-      </tr>`;
+    return h('tr', { class: 'border-bottom', 'data-search-term': `${user.first_name || ''} ${user.last_name || ''}` },
+      h('td', { class: 'fw-semibold small p-2 border-end', style: 'min-width:170px;box-shadow:2px 2px 0 0 #dee2e6;' }, name),
+      cells
+    );
   }
 
   function buildCell(uaObj, today) {
     const ua = uaObj.user_aufgabe;
-    const cellId = safeId(ua.id);   // integer-validated — used in onclick, href, element id
+    const cellId = safeId(ua.id);   // integer-validated — used in href and element id
 
     // Background colour
     let cls = 'task-assigned';
@@ -342,52 +332,29 @@
 
     // Download button (shown if file present)
     const dlTooltip = ua.file_downloaded_of_names
-      ? escAttr('Heruntergeladen von ' + ua.file_downloaded_of_names)
+      ? 'Heruntergeladen von ' + ua.file_downloaded_of_names
       : 'Noch nicht heruntergeladen';
-    const dlBtn = ua.file ? `
-      <a href="${buildUrl(URLS.download, cellId)}"
-         class="btn btn-sm btn-outline-primary me-1"
-         target="_blank"
-         data-bs-toggle="tooltip" data-bs-placement="top"
-         data-bs-title="${dlTooltip}">
-        <i class="bi bi-download"></i>
-      </a>` : '';
+    const dlBtn = ua.file
+      ? h('a', { href: buildUrl(URLS.download, cellId), class: 'btn btn-sm btn-outline-primary me-1', target: '_blank', ...tooltip(dlTooltip) },
+          h('i', { class: 'bi bi-download' }))
+      : null;
 
-    let inner = '';
-
+    let inner;
     if (ua.erledigt) {
       // ── Done ──────────────────────────────────────────────────────
-      inner = `
-        ${dlBtn}
-        <span class="badge bg-success">
-          <i class="bi bi-check-lg me-1"></i>Erledigt
-        </span>`;
-
+      inner = [dlBtn, h('span', { class: 'badge bg-success' }, h('i', { class: 'bi bi-check-lg me-1' }), 'Erledigt')];
     } else if (ua.pending) {
       // ── Pending ───────────────────────────────────────────────────
-      inner = `
-        ${dlBtn}
-        <span class="badge bg-warning text-dark">
-          <i class="bi bi-arrow-counterclockwise me-1"></i>Pending
-        </span>`;
-
+      inner = [dlBtn, h('span', { class: 'badge bg-warning text-dark' }, h('i', { class: 'bi bi-arrow-counterclockwise me-1' }), 'Pending')];
     } else {
       // ── Upcoming / Overdue ────────────────────────────────────────
       const overdue = isBeforeOrEqual(ua.faellig, today);
-      inner = `
-        <span class="badge ${overdue ? 'bg-danger' : 'bg-secondary'}"
-              data-bs-toggle="tooltip" data-bs-placement="top"
-              data-bs-title="${escAttr('Fällig am ' + fmtDateFull(ua.faellig))}">
-          ${fmtDate(ua.faellig)}
-        </span>`;
+      inner = [h('span', { class: `badge ${overdue ? 'bg-danger' : 'bg-secondary'}`, ...tooltip('Fällig am ' + fmtDateFull(ua.faellig)) }, fmtDate(ua.faellig))];
     }
 
-    return `
-      <td class="text-center p-1 ${cls}" id="task-cell-${cellId}">
-        <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap py-1 px-1">
-          ${inner}
-        </div>
-      </td>`;
+    return h('td', { class: `text-center p-1 ${cls}`, id: `task-cell-${cellId}` },
+      h('div', { class: 'd-flex align-items-center justify-content-center gap-1 flex-wrap py-1 px-1' }, inner)
+    );
   }
 
   // ── Row search ────────────────────────────────────────────────────

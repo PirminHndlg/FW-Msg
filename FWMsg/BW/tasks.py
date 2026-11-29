@@ -1,6 +1,7 @@
 from re import S
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.utils.html import escape
 from Global.send_email import send_email_with_archive
 from celery import shared_task
 from BW.models import Bewerber
@@ -120,25 +121,27 @@ def format_reaktion_auf_zuteilung_email(org, bewerber):
 
 
 def format_application_complete_email(org_name, user_name, changed_at, action_url, unsubscribe_url=None, text_subject=None):
-    unsubscribe_text = f'<p><a href="{unsubscribe_url}" style="color: #888888;">Abmelden</a></p>' if unsubscribe_url else ''
+    # Values are escaped: applicants choose their own names (HTML injection).
+    unsubscribe_text = f'<p><a href="{escape(unsubscribe_url)}" style="color: #888888;">Abmelden</a></p>' if unsubscribe_url else ''
     
     return application_complete_email_template.format(
-        org_name=org_name,
-        user_name=user_name,
-        changed_at=changed_at,
-        action_url=action_url,
+        org_name=escape(org_name),
+        user_name=escape(user_name),
+        changed_at=escape(changed_at),
+        action_url=escape(action_url),
         unsubscribe_text=unsubscribe_text,
-        subject=text_subject or 'Neue Bewerbung eingegangen'
+        subject=escape(text_subject or 'Neue Bewerbung eingegangen')
     )
 
 def format_account_created_email(org_name, user_name, verification_url, email, unsubscribe_url=None):
-    unsubscribe_text = f'<p><a href="{unsubscribe_url}" style="color: #888888;">Abmelden</a></p>' if unsubscribe_url else ''
+    # Values are escaped: applicants choose their own names (HTML injection).
+    unsubscribe_text = f'<p><a href="{escape(unsubscribe_url)}" style="color: #888888;">Abmelden</a></p>' if unsubscribe_url else ''
     
     return account_created_email_template.format(
-        org_name=org_name,
-        user_name=user_name,
-        verification_url=verification_url,
-        email=email,
+        org_name=escape(org_name),
+        user_name=escape(user_name),
+        verification_url=escape(verification_url),
+        email=escape(email),
         unsubscribe_text=unsubscribe_text
     )
 

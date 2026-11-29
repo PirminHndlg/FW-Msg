@@ -287,12 +287,15 @@
           cand.dataset.userId  = data.user_id;
           cand.dataset.name    = displayName.toLowerCase();
           cand.dataset.display = displayName;
-          cand.innerHTML =
-            `<div class="rounded-circle bg-secondary bg-opacity-10 text-secondary d-flex align-items-center justify-content-center fw-semibold" style="width:28px;height:28px;font-size:.75rem;">${escHtml(displayName.slice(0,1).toUpperCase())}</div>` +
-            `<span class="flex-grow-1 small">${escHtml(displayName)}</span>` +
-            `<button type="button" class="btn btn-outline-success rounded-pill add-member-btn" data-user-id="${data.user_id}"><i class="bi bi-plus-lg"></i></button>`;
+          const initial = createEl('div', 'rounded-circle bg-secondary bg-opacity-10 text-secondary d-flex align-items-center justify-content-center fw-semibold', displayName.slice(0, 1).toUpperCase());
+          initial.style.cssText = 'width:28px;height:28px;font-size:.75rem;';
+          const addBtn = createEl('button', 'btn btn-outline-success rounded-pill add-member-btn');
+          addBtn.type = 'button';
+          addBtn.dataset.userId = data.user_id;
+          addBtn.append(createEl('i', 'bi bi-plus-lg'));
+          cand.append(initial, createEl('span', 'flex-grow-1 small', displayName), addBtn);
           addList.appendChild(cand);
-          attachAddBtn(cand.querySelector('.add-member-btn'));
+          attachAddBtn(addBtn);
         }
       });
     });
@@ -325,14 +328,20 @@
         li.id = 'member-row-' + data.user_id;
         li.dataset.userId = data.user_id;
         li.className = 'list-group-item px-4 py-3 d-flex align-items-center gap-3';
-        li.innerHTML =
-          `<img src="${serve_profil_picture_url.replace('0', data.user_identifier)}"
-               alt="{% trans 'Profilbild' %}" class="avatar-img"
-               style="width:38px;height:38px;object-fit:cover;flex-shrink:0;">` +
-          `<div class="flex-grow-1"><div class="fw-semibold">${escHtml(data.name)}</div></div>` +
-          `<button type="button" class="btn btn-outline-danger rounded-pill remove-member-btn" data-user-id="${data.user_id}" title="Entfernen"><i class="bi bi-person-dash"></i></button>`;
+        const img = createEl('img', 'avatar-img');
+        img.src = serve_profil_picture_url.replace('0', data.user_identifier);
+        img.alt = "{% trans 'Profilbild' %}";
+        img.style.cssText = 'width:38px;height:38px;object-fit:cover;flex-shrink:0;';
+        const nameWrap = createEl('div', 'flex-grow-1');
+        nameWrap.append(createEl('div', 'fw-semibold', data.name));
+        const removeBtn = createEl('button', 'btn btn-outline-danger rounded-pill remove-member-btn');
+        removeBtn.type = 'button';
+        removeBtn.dataset.userId = data.user_id;
+        removeBtn.title = 'Entfernen';
+        removeBtn.append(createEl('i', 'bi bi-person-dash'));
+        li.append(img, nameWrap, removeBtn);
         document.getElementById('member-list').appendChild(li);
-        attachRemoveBtn(li.querySelector('.remove-member-btn'));
+        attachRemoveBtn(removeBtn);
         updateCount(+1);
       });
     });
@@ -344,10 +353,12 @@
     if (el) el.textContent = parseInt(el.textContent, 10) + delta;
   }
 
-  function escHtml(str) {
-    const d = document.createElement('div');
-    d.appendChild(document.createTextNode(str));
-    return d.innerHTML;
+  // Creates an element; text goes through textContent, never through HTML parsing.
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
   }
 })();
 </script>

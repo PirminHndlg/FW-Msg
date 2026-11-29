@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -32,9 +34,10 @@ def load_secrets():
     except FileNotFoundError:
         print(f"WARNING: {secrets_file} not found. Using default settings.")
         return {}
-    except json.JSONDecodeError:
-        print(f"ERROR: Invalid JSON in {secrets_file}")
-        return {}
+    except json.JSONDecodeError as e:
+        # Fail loudly: running on with defaults would mean the wrong database,
+        # no SECRET_KEY and so on.
+        raise ImproperlyConfigured(f"Invalid JSON in {secrets_file}: {e}") from e
 
 
 secrets = load_secrets()
@@ -46,13 +49,20 @@ secrets = load_secrets()
 # `manage.py test`: some settings below differ for the test suite.
 TESTING = "test" in sys.argv[1:2]
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = secrets.get(
-    "secret_key", "django-insecure-default-key-change-in-production"
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = secrets.get("debug", True)
+# Without the key (e.g. missing .secrets.json) DEBUG stays off.
+DEBUG = secrets.get("debug", False)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# The known fallback key is only acceptable for development and tests: with
+# it anyone could sign sessions, password reset links etc.
+SECRET_KEY = secrets.get("secret_key")
+if not SECRET_KEY:
+    if not (DEBUG or TESTING):
+        raise ImproperlyConfigured(
+            '"secret_key" is missing in .secrets.json (required without "debug": true).'
+        )
+    SECRET_KEY = "django-insecure-default-key-change-in-production"
 
 # Configure allowed hosts properly - never use ['*'] in production
 ALLOWED_HOSTS = secrets.get("allowed_hosts", ["localhost", "127.0.0.1"])
@@ -588,8 +598,8 @@ Create a .secrets.json file in the FWMsg directory with the following structure:
     "admins": [
         ["Admin Name", "admin@example.com"]
     ],
-    "csrf_trusted_origins": ["*"],
-    "trusted_orgins": ["*"],
+    "csrf_trusted_origins": ["https://example.com"],
+    "trusted_orgins": ["https://example.com"],
     "domain": "example.com",
     "domain_host": "https://example.com",
 }

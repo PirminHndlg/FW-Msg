@@ -99,6 +99,77 @@
     .position-relative {
       position: relative;
     }
+
+    /* Task table built by loadAufgabenTable.js */
+    @media (min-width: 768px) {
+        .sticky-right {
+            position: sticky;
+            right: 0;
+            background-color: var(--bs-body-bg);
+            z-index: 1;
+        }
+    }
+
+    .sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 1010;
+    }
+
+    .border-bottom {
+        border-bottom-width: 1px !important;
+        border-bottom-style: solid !important;
+    }
+
+    .border-end {
+        border-right-width: 1px !important;
+        border-right-style: solid !important;
+    }
+
+    th.with-border::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 1px;
+        bottom: 0;
+        width: 1px;
+        background: linear-gradient(to right, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0));
+        color: rgba(var(--bs-dark-rgb), var(--bs-border-opacity));
+    }
+
+    th.with-border-before::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 1px;
+        bottom: 0;
+        width: 1px;
+        background: linear-gradient(to right, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0));
+        color: rgba(var(--bs-dark-rgb), var(--bs-border-opacity));
+    }
+
+    .z-1000 {
+        z-index: 1000;
+    }
+
+    .z-1020 {
+        z-index: 1020;
+    }
+
+    .search-container {
+        position: sticky;
+        top: 0;
+        z-index: 1021;
+        background-color: var(--bs-body-bg);
+    }
+
+    .search-container .input-group {
+        width: 100%;
+    }
+
+    .search-container .input-group-text {
+        background-color: var(--bs-body-bg);
+    }
   </style>
 {% endblock %}
 
@@ -472,7 +543,7 @@
       
       function setTaskId(taskId, taskName) {
         document.getElementById('taskIdInput').value = taskId
-        document.getElementById('task_name').innerHTML = taskName
+        document.getElementById('task_name').textContent = taskName
       }
     </script>
   {% endif %}
@@ -690,6 +761,13 @@
         }
     }
 
+    // Replaces the content of el with an icon and a text node (no HTML parsing).
+    function setIconText(el, iconClass, text) {
+      const icon = document.createElement('i')
+      icon.className = `bi ${iconClass}`
+      el.replaceChildren(icon, ' ' + text)
+    }
+
     function sendTaskReminder(button, id) {
       fetch(`{% url 'send_task_reminder' %}?id=${id}`, {
         method: 'GET',
@@ -701,10 +779,10 @@
         .then((data) => {
           if (data.success) {
             button.classList.add('text-success', 'disabled')
-            button.innerHTML = '<i class="bi bi-bell-fill"></i> {% trans "Erinnerung gesendet" %}'
+            setIconText(button, 'bi-bell-fill', '{% trans "Erinnerung gesendet" %}')
           } else {
             button.classList.add('text-danger', 'disabled')
-            button.innerHTML = '<i class="bi bi-bell-slash-fill"></i> {% trans "Fehler beim Senden der Erinnerung" %}'
+            setIconText(button, 'bi-bell-slash-fill', '{% trans "Fehler beim Senden der Erinnerung" %}')
           }
         })
     }
@@ -897,8 +975,7 @@
       const dynamicContent = document.getElementById('dynamicContent')
       if (dynamicContent) {
         // Use the buildTableFromJSON function from loadAufgabenTable.js
-        const tableHtml = buildTableFromJSON(data)
-        dynamicContent.innerHTML = tableHtml
+        dynamicContent.replaceChildren(buildTableFromJSON(data))
       }
       
       // Update countries in modal if present
@@ -1048,7 +1125,7 @@
       const countrySelect = document.getElementById('countrySelect')
       if (!countrySelect) return
       
-      countrySelect.innerHTML = ''
+      countrySelect.replaceChildren()
       countries.forEach(country => {
         const option = document.createElement('option')
         option.value = country.id
@@ -1065,7 +1142,7 @@
       // Show error message
       const errorDiv = document.createElement('div')
       errorDiv.className = 'alert alert-danger'
-      errorDiv.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> ${message}`
+      setIconText(errorDiv, 'bi-exclamation-triangle-fill', message)
       
       const container = document.querySelector('.container-fluid')
       if (container) {

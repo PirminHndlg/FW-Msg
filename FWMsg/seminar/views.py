@@ -11,7 +11,6 @@ from django.views.decorators.http import require_POST
 from django.urls import reverse
 from django.contrib import messages
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from FWMsg.decorators import required_role
 from seminar.models import Einheit, Frage, Fragekategorie, Bewertung, Kommentar, Seminar
 from Global.models import Attribute, Einsatzland2 as Einsatzland, Einsatzstelle2 as Einsatzstelle, UserAttribute
@@ -119,7 +118,6 @@ def start(request):
     return redirect('login')
 
 
-@csrf_exempt
 @login_required
 @required_verschwiegenheit
 @required_role('OTE')
@@ -242,7 +240,6 @@ def choose(request):
     return render(request, 'chooseBewerber.html', context)
 
 
-@csrf_exempt
 @login_required
 @required_verschwiegenheit
 @required_role('OTE')
@@ -365,7 +362,6 @@ def insert_comment(request, data):
         return 0
 
 
-@csrf_exempt
 @login_required
 @required_verschwiegenheit
 @required_role('OTE')

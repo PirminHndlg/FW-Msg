@@ -1254,6 +1254,38 @@ class DokumentViewsTests(TestCase):
         self.assertEqual(self.dokument.titel, 'Updated Document')
         self.assertEqual(self.dokument.beschreibung, 'Updated description')
 
+    def test_add_dokument_edit_without_darf_bearbeiten(self):
+        """Users whose group is not in darf_bearbeiten cannot overwrite a document"""
+        self.client.force_login(self.freiwillige_user)
+        data = {
+            'dokument_id': self.dokument.id,
+            'titel': 'Overwritten',
+            'beschreibung': 'Should not update',
+        }
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.dokument.refresh_from_db()
+        self.assertEqual(self.dokument.titel, 'Test Document')
+
+    def test_add_dokument_in_folder_not_shared_with_group(self):
+        """Users cannot add documents to folders their group cannot see"""
+        hidden_folder = Ordner2.objects.create(ordner_name="Hidden", org=self.org)
+        hidden_folder.typ.add(self.admin_cluster)
+        self.client.force_login(self.freiwillige_user)
+        data = {'titel': 'Hidden Doc', 'ordner': hidden_folder.id}
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.assertFalse(Dokument2.objects.filter(titel='Hidden Doc').exists())
+
+    def test_add_dokument_rejects_javascript_link(self):
+        """Only http(s) links are stored (no javascript: in href)"""
+        self.client.force_login(self.org_user)
+        data = {
+            'titel': 'Bad Link',
+            'link': 'javascript:alert(1)',
+            'ordner': self.doc_folder.id,
+        }
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.assertFalse(Dokument2.objects.filter(titel='Bad Link').exists())
+
     def test_add_dokument_wrong_organization(self):
         """Test that users cannot edit documents from other organizations"""
         # Create another organization and document

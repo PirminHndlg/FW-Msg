@@ -45,6 +45,10 @@ from .models import (
 )
 from .views import _chat_message_payload
 
+# The websocket stack checks the Origin against ALLOWED_HOSTS ("localhost" in
+# the development and CI secrets, see .example-secrets.json).
+WS_ORIGIN_HEADER = (b"origin", b"http://localhost")
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1422,11 +1426,26 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
         c = self.client.cookies.get(settings.SESSION_COOKIE_NAME)
         self.assertIsNotNone(c)
         cookie = f"{settings.SESSION_COOKIE_NAME}={c.value}".encode()
-        return [(b"cookie", cookie)]
+        return [(b"cookie", cookie), WS_ORIGIN_HEADER]
 
     def test_anonymous_connection_not_accepted(self):
         async def run():
             communicator = WebsocketCommunicator(application, "/ws/chat/badge/")
+            connected, _ = await communicator.connect()
+            self.assertFalse(connected)
+            await communicator.disconnect()
+
+        asyncio.run(run())
+
+    def test_foreign_origin_not_accepted(self):
+        headers = [
+            h for h in self._badge_ws_headers() if h[0] != b"origin"
+        ] + [(b"origin", b"https://evil.example")]
+
+        async def run():
+            communicator = WebsocketCommunicator(
+                application, "/ws/chat/badge/", headers=headers
+            )
             connected, _ = await communicator.connect()
             self.assertFalse(connected)
             await communicator.disconnect()
@@ -1511,7 +1530,7 @@ class ChatDirectWebSocketReadReceiptTest(TransactionTestCase):
         c = client.cookies.get(settings.SESSION_COOKIE_NAME)
         self.assertIsNotNone(c)
         cookie = f"{settings.SESSION_COOKIE_NAME}={c.value}".encode()
-        return [(b"cookie", cookie)]
+        return [(b"cookie", cookie), WS_ORIGIN_HEADER]
 
     @patch("chat.consumers.notify_users_about_new_direct_chat_message")
     def test_recipient_read_notifies_sender(self, _mock_notify):

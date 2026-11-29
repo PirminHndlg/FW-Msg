@@ -35,6 +35,7 @@ from django.contrib.auth.models import User
 
 import ORG.forms as ORGforms
 from FWMsg.decorators import required_role
+from FWMsg.url_utils import safe_redirect_url
 from django.views.decorators.http import require_http_methods
 from .pdf_utils import (
     generate_full_application_pdf, 
@@ -51,7 +52,7 @@ def get_person_cluster(request):
         id=person_cluster_id,
     ).exists():
         person_cluster_id = None
-        response = HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+        response = HttpResponseRedirect(safe_redirect_url(request, request.META.get('HTTP_REFERER')) or '/')
         if 'selectedPersonCluster' in request.COOKIES:
             response.delete_cookie('selectedPersonCluster')
         if 'selectedPersonClusterName' in request.COOKIES:
@@ -79,7 +80,7 @@ def _get_active_person_cluster(request):
 
 def _set_active_person_cluster(request, person_cluster):
     request.session['selectedPersonClusterBW'] = person_cluster.id
-    response = HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+    response = HttpResponseRedirect(safe_redirect_url(request, request.META.get('HTTP_REFERER')) or '/')
     response.set_cookie('selectedPersonClusterBW', person_cluster.id)
     return response
 
@@ -405,7 +406,7 @@ def add_aufgabe(request, id=None):
         form = ORGforms.AddAufgabeForm(request.POST, request.FILES, instance=instance, request=request)
         if form.is_valid():
             save_form(request, form)
-            next_url = request.GET.get('next')
+            next_url = safe_redirect_url(request, request.GET.get('next'))
             if next_url:
                 return redirect(next_url)
             # Use the helper function for redirection
@@ -514,7 +515,7 @@ def edit_object(request, model_name, id):
         except StopIteration:
             pass
     
-    next_url = request.GET.get('next')
+    next_url = safe_redirect_url(request, request.GET.get('next'))
     params = request.GET
     for key, value in params.items():
         if key == 'next':
@@ -1539,7 +1540,7 @@ def _redirect_after_action(request, model_name, object_id=None):
         HttpResponseRedirect: Redirect response
     """
     # Check for next parameter in GET
-    next_url = request.GET.get('next')
+    next_url = safe_redirect_url(request, request.GET.get('next'))
     if next_url:
         return redirect(next_url)
     
@@ -2639,13 +2640,8 @@ def own_signin_requests(request):
 
 
 def _redirect_after_own_signin_action(request):
-    from django.utils.http import url_has_allowed_host_and_scheme
-
-    next_url = request.POST.get('next')
-    if next_url and url_has_allowed_host_and_scheme(
-        next_url,
-        allowed_hosts={request.get_host()},
-    ):
+    next_url = safe_redirect_url(request, request.POST.get('next'))
+    if next_url:
         return redirect(next_url)
     return redirect('own_signin_requests')
 

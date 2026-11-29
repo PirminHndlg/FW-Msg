@@ -34,7 +34,7 @@ function ensureChatImageLightboxDom() {
     closeBtn.type = 'button';
     closeBtn.className = 'chat-image-lightbox-close';
     closeBtn.setAttribute('aria-label', 'Schließen');
-    closeBtn.innerHTML = '&times;';
+    closeBtn.textContent = '\u00d7';
 
     const fullImg = document.createElement('img');
     fullImg.className = 'chat-image-lightbox-img';
@@ -133,9 +133,12 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         editModeBar = document.createElement('div');
         editModeBar.id = 'chat-edit-mode-bar';
         editModeBar.className = 'chat-edit-mode-bar';
-        editModeBar.innerHTML =
-            '<span><i class="bi bi-pencil-square me-1"></i>Nachricht bearbeiten</span>' +
-            '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="chat-edit-cancel-btn">Abbrechen</button>';
+        const label = createEl('span');
+        label.append(createEl('i', 'bi bi-pencil-square me-1'), 'Nachricht bearbeiten');
+        const cancelBtn = createEl('button', 'btn btn-sm btn-outline-secondary rounded-pill', 'Abbrechen');
+        cancelBtn.type = 'button';
+        cancelBtn.id = 'chat-edit-cancel-btn';
+        editModeBar.append(label, cancelBtn);
         if (chatInputBar && chatInputBar.parentNode) {
             chatInputBar.parentNode.insertBefore(editModeBar, chatInputBar);
         }
@@ -346,7 +349,7 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         revokePreviewUrl();
         if (imageInput) imageInput.value = '';
         if (imagePreview) {
-            imagePreview.innerHTML = '';
+            imagePreview.replaceChildren();
             imagePreview.style.display = 'none';
         }
     }
@@ -530,7 +533,7 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
     if (imageInput && imagePreview) {
         imageInput.addEventListener('change', function () {
             revokePreviewUrl();
-            imagePreview.innerHTML = '';
+            imagePreview.replaceChildren();
             const f = imageInput.files && imageInput.files[0];
             if (!f) {
                 imagePreview.style.display = 'none';
@@ -849,7 +852,7 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
                 textEl = document.createElement('p');
                 bubble.appendChild(textEl);
             }
-            textEl.innerHTML = formatMessageBody(newText);
+            textEl.replaceChildren(formatMessageBody(newText));
         } else if (textEl) {
             textEl.remove();
         }
@@ -868,11 +871,20 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         }
     }
 
-    function readIndicatorHtml(isRead) {
-        if (chatType !== 'direct') return '';
-        const icon = isRead ? 'bi-eye' : 'bi-envelope';
-        const title = isRead ? 'Gelesen' : 'Gesendet';
-        return `<span class="chat-read-indicator ms-1" title="${title}"><i class="bi ${icon}"></i></span>`;
+    function readIndicator(isRead) {
+        const indicator = createEl('span', 'chat-read-indicator ms-1');
+        indicator.title = isRead ? 'Gelesen' : 'Gesendet';
+        indicator.append(createEl('i', `bi ${isRead ? 'bi-eye' : 'bi-envelope'}`));
+        return indicator;
+    }
+
+    function messageActionButton(className, msgId, title, icon) {
+        const btn = createEl('button', `${className} btn btn-link btn-sm p-0 ms-1`);
+        btn.type = 'button';
+        btn.dataset.msgId = msgId;
+        btn.title = title;
+        btn.append(createEl('i', `bi ${icon}`));
+        return btn;
     }
 
     function updateReadIndicator(messageId, isRead) {
@@ -881,7 +893,7 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         const meta = wrapper.querySelector('.bubble-meta');
         if (!meta) return;
         meta.querySelector('.chat-read-indicator')?.remove();
-        meta.insertAdjacentHTML('beforeend', readIndicatorHtml(isRead));
+        if (chatType === 'direct') meta.append(readIndicator(isRead));
     }
 
     function appendMessage(msg, isOwn) {
@@ -895,55 +907,71 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
             wrapper.dataset.msgText = msg.message;
         }
 
-        let html = `<div class="bubble ${isOwn ? 'bubble-own' : 'bubble-other'}">`;
+        const bubble = createEl('div', `bubble ${isOwn ? 'bubble-own' : 'bubble-other'}`);
         if (!isOwn && chatType === 'group') {
-            html += `<small class="text-muted">${escapeHtml(msg.user)}</small><br>`;
+            bubble.append(createEl('small', 'text-muted', msg.user), document.createElement('br'));
         }
         if (msg.ampel) {
-            const ampelClass = ampelStatusClass(msg.ampel.status);
-            const preview = escapeHtml((msg.ampel.comment || '').substring(0, 80));
-            html += `<div class="ampel-reply-quote mb-1">
-                <div class="ampel-reply-label small text-muted mb-1">Antwort auf Ampelmeldung</div>
-                <div class="d-flex align-items-center gap-2">
-                    <div class="ampel-dot ${ampelClass}"></div>
-                    <span class="small text-muted fst-italic">${preview}</span>
-                </div>
-            </div>`;
+            const quote = createEl('div', 'ampel-reply-quote mb-1');
+            const row = createEl('div', 'd-flex align-items-center gap-2');
+            row.append(
+                createEl('div', `ampel-dot ${ampelStatusClass(msg.ampel.status)}`),
+                createEl('span', 'small text-muted fst-italic', (msg.ampel.comment || '').substring(0, 80)),
+            );
+            quote.append(createEl('div', 'ampel-reply-label small text-muted mb-1', 'Antwort auf Ampelmeldung'), row);
+            bubble.append(quote);
         }
         const docType = CHAT_DOCUMENT_TYPES[msg.attachment_type];
         if (msg.image_url && docType) {
-            const url = escapeHtml(msg.image_url);
+            const file = createEl('div', 'chat-bubble-file');
+            file.dataset.attachmentType = docType.type;
             // Word/Excel are always served as download; only PDFs open in a new tab.
-            const openAttrs = docType.type === 'pdf'
-                ? `href="${url}" target="_blank" rel="noopener"`
-                : `href="${url}?download=1"`;
-            html += `<div class="chat-bubble-file" data-attachment-type="${docType.type}">
-                <a ${openAttrs} class="chat-bubble-file-open"><i class="bi ${docType.icon}"></i><span>${docType.label}</span></a>
-                <a href="${url}?download=1" class="chat-bubble-file-download" title="Herunterladen" aria-label="Herunterladen"><i class="bi bi-download"></i></a>
-            </div>`;
+            const open = createEl('a', 'chat-bubble-file-open');
+            if (docType.type === 'pdf') {
+                open.href = msg.image_url;
+                open.target = '_blank';
+                open.rel = 'noopener';
+            } else {
+                open.href = `${msg.image_url}?download=1`;
+            }
+            open.append(createEl('i', `bi ${docType.icon}`), createEl('span', '', docType.label));
+            const download = createEl('a', 'chat-bubble-file-download');
+            download.href = `${msg.image_url}?download=1`;
+            download.title = 'Herunterladen';
+            download.setAttribute('aria-label', 'Herunterladen');
+            download.append(createEl('i', 'bi bi-download'));
+            file.append(open, download);
+            bubble.append(file);
         } else if (msg.image_url) {
-            html += `<img src="${escapeHtml(msg.image_url)}" alt="" class="chat-bubble-image" role="button" tabindex="0" aria-label="Bild vergrößern">`;
+            const img = createEl('img', 'chat-bubble-image');
+            img.src = msg.image_url;
+            img.alt = '';
+            img.setAttribute('role', 'button');
+            img.tabIndex = 0;
+            img.setAttribute('aria-label', 'Bild vergrößern');
+            bubble.append(img);
         }
         if (msg.message) {
-            html += `<p>${formatMessageBody(msg.message)}</p>`;
+            const textEl = document.createElement('p');
+            textEl.append(formatMessageBody(msg.message));
+            bubble.append(textEl);
         }
-        html += '</div>';
-        html += `<div class="bubble-meta ${isOwn ? 'text-end me-1' : 'ms-1'}">${escapeHtml(msg.created_at)}`;
+
+        const meta = createEl('div', `bubble-meta ${isOwn ? 'text-end me-1' : 'ms-1'}`, msg.created_at);
         if (msg.is_edited) {
-            html += '<span class="chat-edited-badge">(bearbeitet)</span>';
+            meta.append(createEl('span', 'chat-edited-badge', '(bearbeitet)'));
         }
         if (isOwn && chatType === 'direct') {
-            html += readIndicatorHtml(!!msg.is_read);
+            meta.append(readIndicator(!!msg.is_read));
         }
         if (isOwn && msg.id && msg.can_edit) {
-            html += `<button type="button" class="chat-edit-btn btn btn-link btn-sm p-0 ms-1" data-msg-id="${msg.id}" title="Bearbeiten"><i class="bi bi-pencil-square"></i></button>`;
+            meta.append(messageActionButton('chat-edit-btn', msg.id, 'Bearbeiten', 'bi-pencil-square'));
         }
         if (isOwn && msg.id && msg.can_delete) {
-            html += `<button type="button" class="chat-delete-btn btn btn-link btn-sm p-0 ms-1" data-msg-id="${msg.id}" title="Löschen"><i class="bi bi-trash"></i></button>`;
+            meta.append(messageActionButton('chat-delete-btn', msg.id, 'Löschen', 'bi-trash'));
         }
-        html += '</div>';
 
-        wrapper.innerHTML = html;
+        wrapper.append(bubble, meta);
         if (isOwn && msg.message) {
             const rawTpl = document.createElement('template');
             rawTpl.className = 'chat-msg-raw-text';
@@ -973,75 +1001,60 @@ function initChat(chatId, chatType, currentUserId, wsUrl, fallbackSendUrl, fallb
         startEditMode(messageId, rawText);
     });
 
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.appendChild(document.createTextNode(String(str)));
-        return div.innerHTML;
+    /** Create an element; text goes through textContent and is never parsed as HTML. */
+    function createEl(tag, className = '', text = undefined) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined && text !== null) el.textContent = text;
+        return el;
+    }
+
+    // Phone numbers (+ and 10–15 digits, spaces/()/- allowed between the digits),
+    // http(s) URLs, bare www. URLs and e-mail addresses, as in the Django
+    // format_text_with_link filter. One pass, left to right: a match is never
+    // searched again, so e.g. digits inside a URL do not become a phone link.
+    const LINK_PATTERN = /(\+\d(?:[\s()\-]*\d){9,14})|(https?:\/\/\S+)|((?<![/\w])www\.\S+)|(\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b)/gi;
+
+    function createLink(match) {
+        const [text, phone, httpUrl, wwwUrl, email] = match;
+        const link = createEl('a', 'text-decoration-underline text-body', text);
+        let external = false;
+        if (phone) {
+            link.href = 'tel:' + phone.replace(/[\s()\-]/g, '');
+        } else if (httpUrl) {
+            // Check if it's an internal domain (use domainHost if available, else default)
+            const domain = (typeof domainHost !== 'undefined') ? domainHost : 'volunteer.solutions';
+            link.href = httpUrl;
+            external = !httpUrl.includes(domain);
+        } else if (wwwUrl) {
+            link.href = 'https://' + wwwUrl;
+            external = !wwwUrl.includes('volunteer.solutions');
+        } else {
+            link.href = 'mailto:' + email;
+        }
+        if (external) {
+            link.target = '_blank';
+            link.rel = 'noopener';
+        }
+        return link;
     }
 
     /**
-     * Mirrors the Django format_text_with_link filter.
-     * Converts phone numbers, URLs, and emails to clickable links.
+     * Message text as DOM nodes: text nodes, links (see LINK_PATTERN) and <br>
+     * for line breaks (matches Django linebreaksbr + format_text_with_link).
      */
-    function formatTextWithLink(text) {
-        if (!text) return '';
-
-        // ── Phone numbers ────────────────────────────────────────────────────────
-        // Must run before URL substitution; phones don't overlap with URLs.
-        const cleanedText = text.replace(/[\s()\-]/g, '');
-        const telNumbers = cleanedText.match(/\+\d{10,15}/g) || [];
-
-        for (const telNumber of telNumbers) {
-            let originalNumber = '';
-            let digitPos = 0;
-            for (const char of text) {
-                if (digitPos < telNumber.length && char === telNumber[digitPos]) {
-                    originalNumber += char;
-                    digitPos += 1;
-                } else if (' ()-'.includes(char) && 0 < digitPos && digitPos < telNumber.length) {
-                    originalNumber += char;
-                }
-            }
-            if (originalNumber) {
-                text = text.replace(
-                    originalNumber,
-                    `<a href="tel:${telNumber}" class="text-decoration-underline text-body">${originalNumber}</a>`,
-                    1
-                );
-            }
-        }
-
-        // ── URLs and e-mails — single-pass replacement ───────────────────────────
-        // Using one re.sub call with alternation prevents double-processing:
-        // the engine scans left-to-right and never re-inspects the replacement
-        // text, so already-inserted <a> tags are never matched again.
-        const urlRegex = /(https?:\/\/\S+)|((?<![/\w])www\.\S+)|(\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b)/gi;
-
-        text = text.replace(urlRegex, (match, httpsUrl, wwwUrl, email) => {
-            if (httpsUrl) {
-                // Check if it's an internal domain (use domainHost if available, else default)
-                const domain = (typeof domainHost !== 'undefined') ? domainHost : 'volunteer.solutions';
-                const target = httpsUrl.includes(domain) ? '' : ' target="_blank"';
-                return `<a href="${httpsUrl}" class="text-decoration-underline text-body"${target}>${httpsUrl}</a>`;
-            }
-            if (wwwUrl) {
-                const target = wwwUrl.includes('volunteer.solutions') ? '' : ' target="_blank"';
-                return `<a href="https://${wwwUrl}" class="text-decoration-underline text-body"${target}>${wwwUrl}</a>`;
-            }
-            if (email) {
-                return `<a href="mailto:${email}" class="text-decoration-underline text-body">${email}</a>`;
-            }
-            return match;
-        });
-
-        return text;
-    }
-
-    /** Escape HTML, apply link formatting, then convert newlines to <br> (matches Django linebreaksbr). */
     function formatMessageBody(str) {
-        const escaped = escapeHtml(str);
-        const withLinks = formatTextWithLink(escaped);
-        return withLinks.replace(/\r\n|\r|\n/g, '<br>');
+        const fragment = document.createDocumentFragment();
+        String(str).split(/\r\n|\r|\n/).forEach((line, i) => {
+            if (i > 0) fragment.append(document.createElement('br'));
+            let last = 0;
+            for (const match of line.matchAll(LINK_PATTERN)) {
+                fragment.append(line.slice(last, match.index), createLink(match));
+                last = match.index + match[0].length;
+            }
+            fragment.append(line.slice(last));
+        });
+        return fragment;
     }
 
     // Start the WebSocket connection.
