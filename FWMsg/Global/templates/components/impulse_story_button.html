@@ -121,7 +121,7 @@
   }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     try {
       if (localStorage.getItem('impulseStorySeen') === new Date().toDateString()) {

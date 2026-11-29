@@ -18,6 +18,7 @@
     
     <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/link-card.css' %}">
     
     <style>
         body {
@@ -50,7 +51,7 @@
         }
     </style>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
         function toggleDescription(element) {
             const parent = element.closest('.card-body');
             const preview = parent.querySelector('.description-preview');
@@ -89,6 +90,7 @@
             });
         });
     </script>
+    <script src="{% static 'js/actions.js' %}"></script>
 </head>
 
 <body>
@@ -127,7 +129,7 @@
                             <!-- Document Preview -->
                             <div class="position-relative">
                                 {% if dokument.get_document_type|starts_with:'image' %}
-                                    <img onclick="showImgLarge(this)" 
+                                    <img data-action="showImgLarge" 
                                         data-preview-src="{% url 'dokument_public' ordner_token=ordner.register_token dokument_id=dokument.id %}"
                                         class="card-img-top img-fluid cursor-pointer rounded-top-4"
                                         alt="{{ dokument.titel }}">
@@ -160,7 +162,7 @@
                                             <img data-preview-src="{% url 'dokument_public' ordner_token=ordner.register_token dokument_id=dokument.id %}?img=True"
                                                  class="w-100 h-100" style="object-fit: cover;"
                                                  alt="{% trans 'Video Vorschau' %}"
-                                                 onerror="this.classList.add('d-none')">
+                                                 data-hide-on-error>
                                             <div class="position-absolute top-50 start-50 translate-middle">
                                                 <i class="bi bi-play-circle-fill text-white" style="font-size: 3rem; opacity: 0.8;"></i>
                                             </div>
@@ -168,13 +170,7 @@
                                     </a>
                                     <span class="badge bg-dark bg-opacity-75">{{ dokument.get_document_suffix }}</span>
                                 {% elif dokument.link %}
-                                    <a href="{{ dokument.link }}" target="_blank" class="text-decoration-none">
-                                        <div class="card-img-top d-flex flex-column align-items-center justify-content-center bg-light rounded-top-4" 
-                                             style="height: 120px;">
-                                            <i class="bi bi-link fa-3x text-secondary"></i>
-                                            <p class="text-muted small mb-0 px-2 text-center">{{ dokument.link|truncatechars:30 }}</p>
-                                        </div>
-                                    </a>
+                                    {% include "components/link_card.html" with link=dokument.link %}
                                     <hr class="m-0">
                                 {% elif dokument.dokument %}
                                     <a href="{% url 'dokument_public' ordner_token=ordner.register_token dokument_id=dokument.id %}?download=true" class="text-decoration-none">
@@ -196,7 +192,7 @@
                                             <span class="description-preview">{{ dokument.beschreibung|truncatewords:10 }}</span>
                                             <span class="description-full" style="display:none">{{ dokument.beschreibung }}</span>
                                             {% if dokument.beschreibung|wordcount > 10 %}
-                                                <a href="#" class="show-more" onclick="event.preventDefault(); toggleDescription(this);">{% trans "mehr" %}</a>
+                                                <a href="#" class="show-more" data-action="toggleDescription" data-prevent-default>{% trans "mehr" %}</a>
                                             {% endif %}
                                         </p>
                                     {% endif %}
@@ -204,7 +200,7 @@
                                     {% if dokument.link %}
                                         <p class="card-text text-muted small">
                                             <i class="bi bi-link-45deg"></i>
-                                            <a href="{{ dokument.link }}" target="_blank" class="text-decoration-none">{{ dokument.link|truncatechars:40 }}</a>
+                                            <a href="{{ dokument.link }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">{{ dokument.link|truncatechars:40 }}</a>
                                         </p>
                                     {% endif %}
 

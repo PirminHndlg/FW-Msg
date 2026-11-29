@@ -102,7 +102,7 @@
                                    value="{{ request.scheme }}://{{ request.get_host }}{% url 'survey:survey_detail' survey.survey_key %}"
                                    readonly id="url-{{ survey.pk }}">
                             <button class="btn btn-outline-secondary btn-sm" type="button" 
-                                    onclick="copyToClipboard('url-{{ survey.pk }}')">
+                                    data-action="copyToClipboard" data-args='["url-{{ survey.pk|escapejs }}"]'>
                                 <i class="fas fa-copy"></i>
                             </button>
                         </div>
@@ -186,7 +186,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function copyToClipboard(elementId) {
     const element = document.getElementById(elementId);
     element.select();

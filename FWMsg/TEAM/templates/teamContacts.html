@@ -39,7 +39,7 @@
           {% endfor %}
           </div>
           <div class="d-lg-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'team_contacts' %}?person_cluster_filter=None">{% trans 'Alle' %}</option>
               {% for person_cluster in all_person_clusters %}
                 <option value="{% url 'team_contacts' %}?person_cluster_filter={{ person_cluster.id }}" {% if current_person_cluster.id == person_cluster.id %}selected{% endif %}>

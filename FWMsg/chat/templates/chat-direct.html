@@ -129,7 +129,7 @@
 {% include "chat-delete-modal.html" %}
 
 <script src="{% static 'js/chat.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   const wsUrl = (location.protocol === 'https:' ? 'wss' : 'ws')
               + '://' + location.host
               + '/ws/chat/direct/{{ chat.get_identifier }}/';

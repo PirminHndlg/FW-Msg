@@ -117,7 +117,7 @@
                     <input type="text" class="form-control" 
                            value="{{ request.scheme }}://{{ request.get_host }}{% url 'survey:survey_detail' survey.survey_key %}"
                            readonly id="survey-url">
-                    <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('survey-url')">
+                    <button class="btn btn-outline-secondary" type="button" data-action="copyToClipboard" data-args='["survey-url"]'>
                         <i class="fas fa-copy me-1"></i>{% trans "Copy" %}
                     </button>
                     <a href="{% url 'survey:survey_detail' survey.survey_key %}" target="_blank" rel="noopener" class="btn btn-primary">
@@ -364,7 +364,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
     const box = document.getElementById('surveyDescription');
     const toggle = document.getElementById('surveyDescriptionToggle');

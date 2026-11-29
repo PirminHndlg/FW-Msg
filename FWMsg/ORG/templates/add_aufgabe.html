@@ -796,7 +796,7 @@ div.is-invalid {
 
         <!-- Form Actions -->
         <div class="form-actions sticky-bottom border">
-            <p class="d-none small text-danger text-center cursor-pointer" onclick="document.querySelector('.is-invalid').scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('isInvalidCounter').textContent = document.querySelectorAll('.is-invalid').length;"><i class="bi bi-exclamation-triangle me-2"></i><a id="isInvalidCounter"></a> Fehler gefunden</p>
+            <p class="d-none small text-danger text-center cursor-pointer" data-action="scrollToFirstInvalid" data-args='[]'><i class="bi bi-exclamation-triangle me-2"></i><a id="isInvalidCounter"></a> Fehler gefunden</p>
             <div class="d-flex justify-content-between align-items-center gap-2">
                 <!-- Cancel button -->
                 <div class="d-flex gap-2">
@@ -847,7 +847,13 @@ div.is-invalid {
 
 {% include "components/cascade_modal.html" %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
+// Scrolls to the first invalid field (error hint above the form buttons)
+function scrollToFirstInvalid() {
+    document.querySelector('.is-invalid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('isInvalidCounter').textContent = document.querySelectorAll('.is-invalid').length;
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const totalSteps = 6;
     let currentStep = 1;

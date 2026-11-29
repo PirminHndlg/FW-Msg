@@ -300,7 +300,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     // Prevent accidental form submit when pressing Enter inside regular input fields.
     // Textareas keep their normal Enter behavior for line breaks.

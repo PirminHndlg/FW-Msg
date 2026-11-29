@@ -28,6 +28,7 @@ import hashlib
 import logging
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.utils.html import strip_tags
 import re
 from django.core.serializers import serialize
@@ -55,6 +56,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from uuid import UUID
 import uuid
@@ -111,6 +113,7 @@ from BW.views import base_template as bw_base_template
 from Ehemalige.views import base_template as ehemalige_base_template
 from FWMsg.celery import send_email_aufgaben_daily
 from FWMsg.decorators import required_person_cluster, required_role
+from FWMsg.url_utils import safe_redirect_url
 from .forms import BewerberKommentarForm, EinsatzstelleNotizForm, FeedbackForm, AddPostForm, AddAmpelmeldungForm, KarteForm, PostResponseForm
 from ORG.forms import AddNotfallkontaktForm
 from .export_utils import export_user_data_securely
@@ -421,7 +424,8 @@ def add_cache_headers_to_response(response, dokument, max_age=86400, immutable=T
     Returns:
         Response object with cache headers added
     """
-    cache_control = f'public, max-age={max_age}'
+    # private: documents need a login, shared caches (proxies) must not keep them
+    cache_control = f'private, max-age={max_age}'
     if immutable:
         cache_control += ', immutable'
     response['Cache-Control'] = cache_control
@@ -801,11 +805,12 @@ def _handle_reaction_toggle(bild, user, emoji):
 
 @login_required
 @required_person_cluster('bilder')
+@require_POST
 def toggle_reaction_to_bild(request, bild_id, emoji):
-    """Toggle an emoji reaction on a Bilder2 object. Each user can only have one reaction per image."""
-    if request.method != 'GET':
-        messages.error(request, 'Ungültige Anfrage')
-        return redirect('bilder')
+    """Toggle an emoji reaction on a Bilder2 object. Each user can only have one reaction per image.
+
+    POST only (with CSRF token): a GET link must not change data.
+    """
 
     # Validate emoji
     if not _validate_emoji(emoji):
@@ -908,7 +913,10 @@ def edit_bild(request, bild_id):
         messages.error(request, 'Bild nicht gefunden')
     except Exception as e:
         messages.error(request, f'Fehler beim Bearbeiten des Bildes: {str(e)}')
-    return redirect(request.META.get('HTTP_REFERER'))
+    referer = safe_redirect_url(request, request.META.get('HTTP_REFERER'))
+    if referer:
+        return redirect(referer)
+    return redirect('image_detail', image_id=bild_id)
 
 @login_required
 @required_role('OT')
@@ -1001,6 +1009,19 @@ def dokumente(request, ordner_id=None):
 
     return response
 
+def _can_access_ordner(user, ordner):
+    """Org users see every folder; everyone else only folders shared with their group."""
+    return user.role == 'O' or ordner.typ.filter(id=user.person_cluster.id).exists()
+
+
+def _can_edit_dokument(user, dokument):
+    """Same rule as remove_dokument and the edit button in document_card.html."""
+    return user.role == 'O' or (
+        _can_access_ordner(user, dokument.ordner)
+        and dokument.darf_bearbeiten.filter(id=user.person_cluster.id).exists()
+    )
+
+
 @login_required
 @required_person_cluster('dokumente')
 def add_dokument(request):
@@ -1010,7 +1031,15 @@ def add_dokument(request):
     dokument_id = request.POST.get('dokument_id')
     titel = request.POST.get('titel')
     beschreibung = request.POST.get('beschreibung')
-    link = request.POST.get('link')
+    link = (request.POST.get('link') or '').strip()
+    if link:
+        # The model's URLField is not validated without a form; only allow
+        # http(s) so that no javascript: link ends up in an href.
+        try:
+            URLValidator(schemes=['http', 'https'])(link)
+        except ValidationError:
+            messages.error(request, 'Ungültiger Link. Erlaubt sind nur http- und https-Links.')
+            return redirect('dokumente')
     darf_bearbeiten = request.POST.getlist('darf_bearbeiten')
     if any(not cluster_id.isdigit() for cluster_id in darf_bearbeiten):
         messages.error(request, 'Ausgewählte Benutzergruppe ist ungültig.')
@@ -1029,12 +1058,17 @@ def add_dokument(request):
     if dokument_id and dokument_id != '':
         try:
             dokument = Dokument2.objects.get(id=dokument_id, org=request.user.org)
-        except Dokument2.DoesNotExist:
+        except (Dokument2.DoesNotExist, ValueError):
             messages.error(request, 'Dokument nicht gefunden')
+            return redirect('dokumente')
+        if not _can_edit_dokument(request.user, dokument):
+            messages.error(request, 'Du darfst dieses Dokument nicht bearbeiten.')
             return redirect('dokumente')
     else:
         try:
             ordner = Ordner2.objects.get(id=request.POST.get('ordner'), org=request.user.org)
+            if not _can_access_ordner(request.user, ordner):
+                raise Ordner2.DoesNotExist
             dokument = Dokument2.objects.create(
                 org=request.user.org,
                 ordner=ordner,
@@ -1160,6 +1194,7 @@ def remove_dokument(request):
 
 @login_required
 @required_person_cluster('dokumente')
+@required_role('O')
 def remove_ordner(request):
     if request.method == 'POST':
         ordner_id = request.POST.get('ordner_id')
@@ -1228,7 +1263,7 @@ def serve_profil_picture(request, user_identifier):
         if if_none_match and if_none_match.strip('"') == etag:
             not_modified = HttpResponse(status=304)
             not_modified['ETag'] = f'"{etag}"'
-            not_modified['Cache-Control'] = 'public, max-age=86400'
+            not_modified['Cache-Control'] = 'private, max-age=86400'
             not_modified['Last-Modified'] = last_modified.strftime('%a, %d %b %Y %H:%M:%S GMT')
             return not_modified
 
@@ -1240,7 +1275,7 @@ def serve_profil_picture(request, user_identifier):
                 if last_modified <= ims_dt:
                     not_modified = HttpResponse(status=304)
                     not_modified['ETag'] = f'"{etag}"'
-                    not_modified['Cache-Control'] = 'public, max-age=86400'
+                    not_modified['Cache-Control'] = 'private, max-age=86400'
                     not_modified['Last-Modified'] = last_modified.strftime('%a, %d %b %Y %H:%M:%S GMT')
                     return not_modified
             except Exception:
@@ -1252,7 +1287,7 @@ def serve_profil_picture(request, user_identifier):
             response['Content-Disposition'] = f'inline; filename="{os.path.basename(download_name)}"'
             response['ETag'] = f'"{etag}"'
             response['Last-Modified'] = last_modified.strftime('%a, %d %b %Y %H:%M:%S GMT')
-            response['Cache-Control'] = 'public, max-age=86400'
+            response['Cache-Control'] = 'private, max-age=86400'
             return response
 
     if requested_user.org != request.user.org:

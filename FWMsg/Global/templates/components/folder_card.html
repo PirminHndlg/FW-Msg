@@ -32,7 +32,7 @@
 
                 {# Float the add button first so it always anchors top-right #}
                 <button class="btn btn-primary btn-sm rounded-4 float-end ms-2"
-                        onclick="addDokument({{ structure.ordner.id }})">
+                        data-action="addDokument" data-args='[{{ structure.ordner.id }}]'>
                     <i class="bi bi-plus-lg"></i>
                     <span class="d-none d-md-inline">{% trans "Neues Dokument" %}</span>
                 </button>
@@ -42,7 +42,7 @@
                 <div class="d-flex flex-wrap align-items-center gap-2">
 
                     <button class="btn btn-outline-danger btn-sm rounded-4"
-                            onclick="removeOrdner({{ structure.ordner.id }}, '{{ structure.ordner }}')"
+                            data-action="removeOrdner" data-args='[{{ structure.ordner.id }}, "{{ structure.ordner|escapejs }}"]'
                             {% if structure.dokumente|length > 0 %}
                             data-bs-toggle="tooltip"
                             data-bs-title="{% trans 'Der muss vor dem Löschen leer sein' %}"
@@ -54,7 +54,7 @@
                     <button class="btn btn-sm btn-outline-secondary rounded-4"
                             data-bs-toggle="tooltip"
                             data-bs-title="{% trans 'Ordner bearbeiten' %}"
-                            onclick="editOrdner({{ structure.ordner.id }}, '{{ structure.ordner }}', '{% for typ in structure.ordner.typ.all %}{{ typ.id }},{% endfor %}', '{% if structure.ordner.color %}{{ structure.ordner.color.id }}{% endif %}')"
+                            data-action="editOrdner" data-args='[{{ structure.ordner.id }}, "{{ structure.ordner|escapejs }}", "{% for typ in structure.ordner.typ.all %}{{ typ.id }},{% endfor %}", "{% if structure.ordner.color %}{{ structure.ordner.color.id }}{% endif %}"]'
                             aria-label="{% trans 'Ordner bearbeiten' %}">
                         <i class="bi bi-pencil"></i>
                     </button>
@@ -72,14 +72,14 @@
                             <li>
                                 <a class="dropdown-item"
                                    href="#"
-                                   onclick="event.preventDefault(); copyFolderLink('{% url 'dokumente' structure.ordner.id %}', this);">
+                                   data-action="copyFolderLink" data-args='["{% url 'dokumente' structure.ordner.id %}", {"$": "this"}]' data-prevent-default>
                                     <i class="bi bi-link-45deg me-2"></i>{% trans 'Link zum Ordner kopieren' %}
                                 </a>
                             </li>
                             <li>
                                 <a class="dropdown-item"
                                    href="#"
-                                   onclick="event.preventDefault(); copyPublicFolderLink('{% url 'get_public_link_ordner' structure.ordner.id %}', this);">
+                                   data-action="copyPublicFolderLink" data-args='["{% url 'get_public_link_ordner' structure.ordner.id %}", {"$": "this"}]' data-prevent-default>
                                     <i class="bi bi-globe me-2"></i>
                                     {% trans 'Öffentlichen Link kopieren' %}
                                     <small class="d-block text-muted ms-4">{% trans '14 Tage gültig' %}</small>

@@ -176,9 +176,10 @@
   </div>
 </div>
 
-<script>
+{{ cluster_members|json_script:"cluster-members" }}
+<script nonce="{{ csp_nonce }}">
 (function () {
-  const clusterMembers = {{ cluster_members_json|safe }};
+  const clusterMembers = JSON.parse(document.getElementById('cluster-members').textContent);
   const cards      = document.querySelectorAll('.user-card[data-user-id]');
   const select     = document.getElementById('{{ form.users.id_for_label }}');
   const searchEl   = document.getElementById('user-search');
@@ -261,7 +262,12 @@
       const chip = document.createElement('span');
       chip.className = 'chip';
       chip.dataset.userId = id;
-      chip.innerHTML = `${escapeHtml(card.dataset.display)}<i class="bi bi-x-lg" style="font-size:.65rem;"></i>`;
+      // textContent: the browser treats the name as text, never as HTML.
+      chip.textContent = card.dataset.display;
+      const icon = document.createElement('i');
+      icon.className = 'bi bi-x-lg';
+      icon.style.fontSize = '.65rem';
+      chip.appendChild(icon);
       chipsEl.appendChild(chip);
     });
 
@@ -271,12 +277,6 @@
       ? '{% trans "0 Personen ausgewählt" %}'
       : `${n} {% trans "Person(en) ausgewählt" %}`;
     submitBtn.disabled = n === 0;
-  }
-
-  function escapeHtml(str) {
-    const d = document.createElement('div');
-    d.appendChild(document.createTextNode(str));
-    return d.innerHTML;
   }
 })();
 </script>

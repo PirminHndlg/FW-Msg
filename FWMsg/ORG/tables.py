@@ -1,3 +1,5 @@
+import json
+
 import django_tables2 as tables
 from django_tables2 import TemplateColumn
 from django.urls import reverse
@@ -23,7 +25,7 @@ def render_clamped_text(value, lines=3):
     return format_html(
         '<p class="mb-0 image-description-clamp clamp-{}">{}</p>'
         '<a href="#" class="show-more small" hidden '
-        'onclick="event.preventDefault(); toggleImageDescriptionClamp(this);">{}</a>',
+        'data-action="toggleImageDescriptionClamp" data-prevent-default>{}</a>',
         lines,
         value,
         _('mehr'),
@@ -231,7 +233,9 @@ class CustomUserTable(BaseOrgTable):
         context = {
             'model_name': 'user',
             'action_url': '',
-            'onclick': f'sendRegistrationMail({record.pk}, this)',
+            # Handled by actions.js (data-action); {"$": "this"} is the button.
+            'action': 'sendRegistrationMail',
+            'action_args': json.dumps([record.pk, {'$': 'this'}]),
             'color': 'info',
             'icon': 'bi bi-envelope',
             'title': _('Registrierungsmail senden'),
@@ -279,7 +283,8 @@ class PersonClusterTable(BaseOrgTable):
         context = {
             'model_name': 'personcluster',
             'action_url': '',
-            'onclick': f'copyOwnSigninToken({record.pk}, this)',
+            'action': 'copyOwnSigninToken',
+            'action_args': json.dumps([record.pk, {'$': 'this'}]),
             'color': 'info',
             'icon': 'bi bi-clipboard',
             'title': _('URL zum eigenen Registrieren kopieren'),
@@ -477,23 +482,11 @@ class MaterializeCssCheckboxColumn(tables.CheckBoxColumn):
     
     @property
     def header(self):
-        header_checkbox = '<label><input type="checkbox" id="select-all-checkbox" class="select-all-checkbox"/><span></span></label>'
-        script = """
-        <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const selectAllCheckbox = document.getElementById('select-all-checkbox');
-            if (selectAllCheckbox) {
-                selectAllCheckbox.addEventListener('change', function() {
-                    const checkboxes = document.querySelectorAll('.row-checkbox');
-                    checkboxes.forEach(checkbox => {
-                        checkbox.checked = this.checked;
-                    });
-                });
-            }
-        });
-        </script>
-        """
-        return mark_safe(header_checkbox + script)
+        # data-check-all: actions.js sets all row checkboxes (no inline script, CSP)
+        return mark_safe(
+            '<label><input type="checkbox" id="select-all-checkbox" class="select-all-checkbox" '
+            'data-check-all=".row-checkbox"/><span></span></label>'
+        )
         
 
 def _create_dynamic_table_class(
@@ -1035,7 +1028,8 @@ def get_bewerber_table_class(org, request=None):
             'record': bewerber,
             'model_name': 'bewerber',
             'action_url': '',
-            'onclick': f"open_bewerber_kommentar_modal(this, {bewerber.pk})",
+            'action': 'open_bewerber_kommentar_modal',
+            'action_args': json.dumps([{'$': 'this'}, bewerber.pk]),
             'color': 'primary',
             'icon': 'bi bi-chat-left-text',
             'title': 'Kommentare anzeigen',

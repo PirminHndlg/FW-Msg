@@ -1,7 +1,6 @@
 import json
 import logging
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_GET
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
@@ -68,7 +67,6 @@ def remove_subscription(request, subscription_id):
 
 @login_required
 @require_POST
-@csrf_exempt
 def save_subscription(request):
     """
     View to save a push subscription from the browser.

@@ -80,7 +80,169 @@
     }
 </style>
 
-<script>
+{# Markup for the modal. The JS clones these templates and fills in the data #}
+{# with textContent/setAttribute only, so no data is ever parsed as HTML. #}
+<template id="bkmLoadingHeader">
+    <div class="spinner-border spinner-border-sm me-2" role="status">
+        <span class="visually-hidden">{% trans "Lädt..." %}</span>
+    </div>
+    <h5 class="modal-title mb-0">{% trans "Lädt Kommentare..." %}</h5>
+</template>
+
+<template id="bkmLoadingBody">
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">{% trans "Lädt..." %}</span>
+        </div>
+        <p class="text-muted mt-3">{% trans "Lade Daten..." %}</p>
+    </div>
+</template>
+
+<template id="bkmHeader">
+    <div class="d-flex align-items-center">
+        <img data-field="picture" alt="{% trans 'Profilbild' %}"
+             class="rounded-circle user-avatar-large border border-2 me-3">
+        <div>
+            <h5 class="modal-title mb-0" data-field="name"></h5>
+            <small class="text-muted">
+                <i class="bi bi-chat-left-text me-1"></i><span data-field="count"></span> {% trans "Kommentare" %}
+            </small>
+        </div>
+    </div>
+</template>
+
+<template id="bkmErrorHeader">
+    <h5 class="modal-title mb-0 text-danger">
+        <i class="bi bi-exclamation-triangle me-2"></i>{% trans "Fehler beim Laden" %}
+    </h5>
+</template>
+
+<template id="bkmErrorBody">
+    <div class="alert alert-danger" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        <strong>{% trans "Fehler!" %}</strong> {% trans "Die Kommentare konnten nicht geladen werden." %}
+        <br><small data-field="message"></small>
+    </div>
+</template>
+
+<template id="bkmBody">
+    <!-- New Comment Section -->
+    <div class="card card-compact rounded-3 mb-3">
+        <div class="card-header bg-white border-bottom py-2">
+            <h6 class="mb-0 fw-semibold">
+                <i class="bi bi-pencil-square me-2 text-primary"></i>
+                {% trans "Neuen Kommentar hinzufügen" %}
+            </h6>
+        </div>
+        <div class="card-body p-3">
+            <form id="commentForm" class="needs-validation" novalidate>
+                <div class="quick-comment-form">
+                    <img src="{% url 'serve_profil_picture' request.user.customuser.get_identifier %}"
+                         alt="{% trans 'Dein Profilbild' %}"
+                         class="rounded-circle user-avatar">
+                    <div class="flex-grow-1">
+                        <textarea
+                            name="comment"
+                            id="commentTextarea"
+                            class="form-control"
+                            rows="3"
+                            placeholder="{% trans 'Schreibe einen Kommentar...' %}"
+                            required></textarea>
+                        <div class="invalid-feedback">
+                            {% trans "Bitte gib einen Kommentar ein." %}
+                        </div>
+                        <div class="d-flex justify-content-end mt-2">
+                            <button type="submit" class="btn btn-primary btn-sm rounded-3">
+                                <i class="bi bi-send me-1"></i>{% trans "Kommentar senden" %}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Comments Feed -->
+    <div data-field="feed"></div>
+</template>
+
+<template id="bkmSubmitting">
+    <span class="spinner-border spinner-border-sm me-1"></span>{% trans "Wird gesendet..." %}
+</template>
+
+<template id="bkmCommentList">
+    <div class="mt-3">
+        <h6 class="mb-3">
+            <i class="bi bi-chat-dots me-2 text-primary"></i>
+            {% trans "Alle Kommentare" %}
+        </h6>
+        <div class="d-flex flex-column gap-3" data-field="list"></div>
+    </div>
+</template>
+
+<template id="bkmComment">
+    <div class="card comment-card rounded-3 shadow-sm">
+        <div class="card-body p-3">
+            <div class="comment-header">
+                <img data-field="avatar" class="rounded-circle user-avatar">
+                <div class="comment-meta">
+                    <h6 class="mb-0 fw-semibold" data-field="name"></h6>
+                    <small class="text-muted">
+                        <i class="bi bi-clock me-1"></i><span data-field="date"></span>
+                    </small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary" data-field="badge" hidden>
+                    <i class="bi bi-person-check me-1"></i>{% trans "Du" %}
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-danger ms-2" data-field="delete"
+                        title="{% trans 'Kommentar löschen' %}" hidden>
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+            {# white-space: pre-wrap (see style) keeps the line breaks #}
+            <div class="comment-text" data-field="text"></div>
+        </div>
+    </div>
+</template>
+
+<template id="bkmNoComments">
+    <div class="card card-compact rounded-3 mt-3">
+        <div class="card-body text-center py-4">
+            <i class="bi bi-chat-left-text text-muted mb-2" style="font-size: 2.5rem;"></i>
+            <h6 class="text-muted">{% trans "Noch keine Kommentare" %}</h6>
+            <p class="text-muted mb-0 small">{% trans "Sei der/die Erste und füge einen Kommentar hinzu!" %}</p>
+        </div>
+    </div>
+</template>
+
+<template id="bkmToast">
+    <div class="toast align-items-center text-white border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi me-2" data-field="icon"></i><span data-field="message"></span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</template>
+
+<script nonce="{{ csp_nonce }}">
+/**
+ * Clones one of the <template> elements above
+ * @param {string} id - The template id
+ * @returns {DocumentFragment} The cloned content
+ */
+function bkmClone(id) {
+    return document.getElementById(id).content.cloneNode(true);
+}
+
+/**
+ * Finds the element marked with data-field="name" inside a cloned template
+ */
+function bkmField(root, name) {
+    return root.querySelector(`[data-field="${name}"]`);
+}
+
 /**
  * Opens the bewerber kommentar modal and loads data via AJAX
  * @param {HTMLElement} button - The button element that triggered the modal (to update count)
@@ -105,21 +267,8 @@ function open_bewerber_kommentar_modal(button, bewerber_id) {
     }
     
     // Show loading state
-    modalHeaderContent.innerHTML = `
-        <div class="spinner-border spinner-border-sm me-2" role="status">
-            <span class="visually-hidden">{% trans "Lädt..." %}</span>
-        </div>
-        <h5 class="modal-title mb-0">{% trans "Lädt Kommentare..." %}</h5>
-    `;
-    
-    modalBodyContent.innerHTML = `
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">{% trans "Lädt..." %}</span>
-            </div>
-            <p class="text-muted mt-3">{% trans "Lade Daten..." %}</p>
-        </div>
-    `;
+    modalHeaderContent.replaceChildren(bkmClone('bkmLoadingHeader'));
+    modalBodyContent.replaceChildren(bkmClone('bkmLoadingBody'));
     
     // Show modal
     modal.show();
@@ -144,37 +293,21 @@ function open_bewerber_kommentar_modal(button, bewerber_id) {
     })
     .then(data => {
         // Update modal header
-        modalHeaderContent.innerHTML = `
-            <div class="d-flex align-items-center">
-                <img src="${data.bewerber.profile_picture_url}" 
-                     alt="{% trans 'Profilbild' %}" 
-                     class="rounded-circle user-avatar-large border border-2 me-3">
-                <div>
-                    <h5 class="modal-title mb-0">${data.bewerber.first_name} ${data.bewerber.last_name}</h5>
-                    <small class="text-muted">
-                        <i class="bi bi-chat-left-text me-1"></i>${data.comments.length} {% trans "Kommentare" %}
-                    </small>
-                </div>
-            </div>
-        `;
+        const header = bkmClone('bkmHeader');
+        bkmField(header, 'picture').setAttribute('src', data.bewerber.profile_picture_url);
+        bkmField(header, 'name').textContent = `${data.bewerber.first_name} ${data.bewerber.last_name}`;
+        bkmField(header, 'count').textContent = data.comments.length;
+        modalHeaderContent.replaceChildren(header);
         
         // Update modal body
         renderModalContent(data);
     })
     .catch(error => {
         console.error('Error fetching bewerber comments:', error);
-        modalHeaderContent.innerHTML = `
-            <h5 class="modal-title mb-0 text-danger">
-                <i class="bi bi-exclamation-triangle me-2"></i>{% trans "Fehler beim Laden" %}
-            </h5>
-        `;
-        modalBodyContent.innerHTML = `
-            <div class="alert alert-danger" role="alert">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                <strong>{% trans "Fehler!" %}</strong> {% trans "Die Kommentare konnten nicht geladen werden." %}
-                <br><small>${error.message}</small>
-            </div>
-        `;
+        modalHeaderContent.replaceChildren(bkmClone('bkmErrorHeader'));
+        const body = bkmClone('bkmErrorBody');
+        bkmField(body, 'message').textContent = error.message;
+        modalBodyContent.replaceChildren(body);
     });
 }
 
@@ -185,115 +318,40 @@ function open_bewerber_kommentar_modal(button, bewerber_id) {
 function renderModalContent(data) {
     const modalBodyContent = document.getElementById('modalBodyContent');
     const currentUserId = {{ request.user.id|default:'null' }};
-    const currentUserProfilePic = "{% url 'serve_profil_picture' request.user.customuser.get_identifier %}";
     
-    let commentsHtml = '';
+    const body = bkmClone('bkmBody');
+    const feed = bkmField(body, 'feed');
     
     if (data.comments && data.comments.length > 0) {
-        commentsHtml = `
-            <div class="mt-3">
-                <h6 class="mb-3">
-                    <i class="bi bi-chat-dots me-2 text-primary"></i>
-                    {% trans "Alle Kommentare" %}
-                </h6>
-                <div class="d-flex flex-column gap-3">
-        `;
+        const commentList = bkmClone('bkmCommentList');
+        const list = bkmField(commentList, 'list');
         
         data.comments.forEach(comment => {
             const isCurrentUser = comment.user.id === currentUserId;
-            const userBadge = isCurrentUser ? `
-                <span class="badge bg-primary-subtle text-primary">
-                    <i class="bi bi-person-check me-1"></i>{% trans "Du" %}
-                </span>
-            ` : '';
+            const card = bkmClone('bkmComment');
+            card.firstElementChild.id = `comment-${comment.id}`;
             
-            const deleteButton = isCurrentUser ? `
-                <button type="button" 
-                        class="btn btn-sm btn-outline-danger ms-2" 
-                        onclick="deleteBewerberKommentar(${comment.id}, ${data.bewerber.id})"
-                        title="{% trans 'Kommentar löschen' %}">
-                    <i class="bi bi-trash"></i>
-                </button>
-            ` : '';
+            const avatar = bkmField(card, 'avatar');
+            avatar.setAttribute('src', comment.user.profile_picture_url);
+            avatar.setAttribute('alt', comment.user.full_name);
+            bkmField(card, 'name').textContent = comment.user.full_name;
+            bkmField(card, 'date').textContent = comment.date_created;
+            bkmField(card, 'text').textContent = comment.comment;
             
-            commentsHtml += `
-                <div class="card comment-card rounded-3 shadow-sm" id="comment-${comment.id}">
-                    <div class="card-body p-3">
-                        <div class="comment-header">
-                            <img src="${comment.user.profile_picture_url}" 
-                                 alt="${comment.user.full_name}" 
-                                 class="rounded-circle user-avatar">
-                            <div class="comment-meta">
-                                <h6 class="mb-0 fw-semibold">${comment.user.full_name}</h6>
-                                <small class="text-muted">
-                                    <i class="bi bi-clock me-1"></i>${comment.date_created}
-                                </small>
-                            </div>
-                            ${userBadge}
-                            ${deleteButton}
-                        </div>
-                        <div class="comment-text">${escapeHtml(comment.comment).replace(/\n/g, '<br>')}</div>
-                    </div>
-                </div>
-            `;
+            if (isCurrentUser) {
+                bkmField(card, 'badge').hidden = false;
+                const deleteButton = bkmField(card, 'delete');
+                deleteButton.hidden = false;
+                deleteButton.addEventListener('click', () => deleteBewerberKommentar(comment.id, data.bewerber.id));
+            }
+            list.appendChild(card);
         });
-        
-        commentsHtml += `
-                </div>
-            </div>
-        `;
+        feed.appendChild(commentList);
     } else {
-        commentsHtml = `
-            <div class="card card-compact rounded-3 mt-3">
-                <div class="card-body text-center py-4">
-                    <i class="bi bi-chat-left-text text-muted mb-2" style="font-size: 2.5rem;"></i>
-                    <h6 class="text-muted">{% trans "Noch keine Kommentare" %}</h6>
-                    <p class="text-muted mb-0 small">{% trans "Sei der/die Erste und füge einen Kommentar hinzu!" %}</p>
-                </div>
-            </div>
-        `;
+        feed.appendChild(bkmClone('bkmNoComments'));
     }
     
-    modalBodyContent.innerHTML = `
-        <!-- New Comment Section -->
-        <div class="card card-compact rounded-3 mb-3">
-            <div class="card-header bg-white border-bottom py-2">
-                <h6 class="mb-0 fw-semibold">
-                    <i class="bi bi-pencil-square me-2 text-primary"></i>
-                    {% trans "Neuen Kommentar hinzufügen" %}
-                </h6>
-            </div>
-            <div class="card-body p-3">
-                <form id="commentForm" class="needs-validation" novalidate>
-                    <div class="quick-comment-form">
-                        <img src="${currentUserProfilePic}" 
-                             alt="{% trans 'Dein Profilbild' %}" 
-                             class="rounded-circle user-avatar">
-                        <div class="flex-grow-1">
-                            <textarea 
-                                name="comment" 
-                                id="commentTextarea" 
-                                class="form-control" 
-                                rows="3" 
-                                placeholder="{% trans 'Schreibe einen Kommentar...' %}"
-                                required></textarea>
-                            <div class="invalid-feedback">
-                                {% trans "Bitte gib einen Kommentar ein." %}
-                            </div>
-                            <div class="d-flex justify-content-end mt-2">
-                                <button type="submit" class="btn btn-primary btn-sm rounded-3">
-                                    <i class="bi bi-send me-1"></i>{% trans "Kommentar senden" %}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-        
-        <!-- Comments Feed -->
-        ${commentsHtml}
-    `;
+    modalBodyContent.replaceChildren(body);
     
     // Attach form submit handler
     attachCommentFormHandler(data.bewerber.id);
@@ -317,11 +375,11 @@ function attachCommentFormHandler(bewerber_id) {
         
         const commentTextarea = document.getElementById('commentTextarea');
         const submitButton = form.querySelector('button[type="submit"]');
-        const originalButtonText = submitButton.innerHTML;
+        const originalButtonContent = Array.from(submitButton.childNodes);
         
         // Disable submit button and show loading state
         submitButton.disabled = true;
-        submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>{% trans "Wird gesendet..." %}';
+        submitButton.replaceChildren(bkmClone('bkmSubmitting'));
         
         // API endpoint using Django URL reverse
         const apiUrl = "{% url 'api_bewerber_kommentare' bewerber_id=0 %}".replace('/0/', `/${bewerber_id}/`);
@@ -365,7 +423,7 @@ function attachCommentFormHandler(bewerber_id) {
             
             // Re-enable submit button
             submitButton.disabled = false;
-            submitButton.innerHTML = originalButtonText;
+            submitButton.replaceChildren(...originalButtonContent);
         });
     });
 }
@@ -494,25 +552,18 @@ function showToast(type, message) {
         'info': 'bg-info'
     };
     
-    const toastHtml = `
-        <div class="toast align-items-center text-white ${bgMap[type]} border-0" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body">
-                    <i class="bi ${iconMap[type]} me-2"></i>${message}
-                </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-        </div>
-    `;
+    const toast = bkmClone('bkmToast');
+    const toastElement = toast.firstElementChild;
+    toastElement.classList.add(bgMap[type]);
+    bkmField(toast, 'icon').classList.add(iconMap[type]);
+    bkmField(toast, 'message').textContent = message;
+    toastContainer.appendChild(toast);
     
-    toastContainer.insertAdjacentHTML('beforeend', toastHtml);
-    
-    const toastElement = toastContainer.lastElementChild;
-    const toast = new bootstrap.Toast(toastElement, {
+    const bsToast = new bootstrap.Toast(toastElement, {
         autohide: true,
         delay: 3000
     });
-    toast.show();
+    bsToast.show();
     
     // Remove toast element after it's hidden
     toastElement.addEventListener('hidden.bs.toast', () => {
@@ -532,16 +583,4 @@ function createToastContainer() {
     document.body.appendChild(container);
     return container;
 }
-
-/**
- * Escapes HTML special characters
- * @param {string} text - The text to escape
- * @returns {string} The escaped text
- */
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
 </script>
-

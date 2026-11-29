@@ -838,6 +838,21 @@ class BilderViewsTests(TestCase):
         response = self.client.get(reverse('bilder'))
         self.assertEqual(response.status_code, 302)
 
+    def test_toggle_reaction_requires_post(self):
+        """Reactions change data: a GET request (e.g. a link) must not toggle them"""
+        from Global.models import BilderReaction
+        emoji = BilderReaction.EMOJI_CHOICES[0][0]
+        url = reverse('toggle_reaction_to_bild', args=[self.bilder.id, emoji])
+        self.client.force_login(self.user)
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(BilderReaction.objects.filter(bilder=self.bilder, user=self.user).exists())
+
+        response = self.client.post(url)
+        self.assertEqual(response.json()['action'], 'added')
+        self.assertTrue(BilderReaction.objects.filter(bilder=self.bilder, user=self.user, emoji=emoji).exists())
+
     @patch('Global.views.send_image_uploaded_email_task.apply_async')
     def test_bild_upload_success(self, mock_email_task):
         self.client.force_login(self.user)
@@ -1254,6 +1269,38 @@ class DokumentViewsTests(TestCase):
         self.assertEqual(self.dokument.titel, 'Updated Document')
         self.assertEqual(self.dokument.beschreibung, 'Updated description')
 
+    def test_add_dokument_edit_without_darf_bearbeiten(self):
+        """Users whose group is not in darf_bearbeiten cannot overwrite a document"""
+        self.client.force_login(self.freiwillige_user)
+        data = {
+            'dokument_id': self.dokument.id,
+            'titel': 'Overwritten',
+            'beschreibung': 'Should not update',
+        }
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.dokument.refresh_from_db()
+        self.assertEqual(self.dokument.titel, 'Test Document')
+
+    def test_add_dokument_in_folder_not_shared_with_group(self):
+        """Users cannot add documents to folders their group cannot see"""
+        hidden_folder = Ordner2.objects.create(ordner_name="Hidden", org=self.org)
+        hidden_folder.typ.add(self.admin_cluster)
+        self.client.force_login(self.freiwillige_user)
+        data = {'titel': 'Hidden Doc', 'ordner': hidden_folder.id}
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.assertFalse(Dokument2.objects.filter(titel='Hidden Doc').exists())
+
+    def test_add_dokument_rejects_javascript_link(self):
+        """Only http(s) links are stored (no javascript: in href)"""
+        self.client.force_login(self.org_user)
+        data = {
+            'titel': 'Bad Link',
+            'link': 'javascript:alert(1)',
+            'ordner': self.doc_folder.id,
+        }
+        self.client.post(reverse('add_dokument'), data=data, follow=True)
+        self.assertFalse(Dokument2.objects.filter(titel='Bad Link').exists())
+
     def test_add_dokument_wrong_organization(self):
         """Test that users cannot edit documents from other organizations"""
         # Create another organization and document
@@ -1416,7 +1463,7 @@ class DokumentViewsTests(TestCase):
             color=self.doc_color
         )
         
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': empty_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1426,7 +1473,7 @@ class DokumentViewsTests(TestCase):
 
     def test_remove_ordner_fails_not_empty(self):
         """Test that non-empty folders cannot be deleted"""
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': self.doc_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1436,7 +1483,7 @@ class DokumentViewsTests(TestCase):
 
     def test_remove_ordner_not_found(self):
         """Test deleting non-existent folder"""
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': 99999}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -1450,13 +1497,21 @@ class DokumentViewsTests(TestCase):
             ordner_name="Other Org Folder"
         )
         
-        self.client.force_login(self.admin_user)
+        self.client.force_login(self.org_user)
         data = {'ordner_id': other_folder.id}
         response = self.client.post(reverse('remove_ordner'), data=data, follow=True)
         self.assertEqual(response.status_code, 200)
         
         # Check that folder was not deleted
         self.assertTrue(Ordner2.objects.filter(id=other_folder.id).exists())
+
+    def test_remove_ordner_permission_denied(self):
+        """Only org users can delete folders (like add_ordner)"""
+        empty_folder = Ordner2.objects.create(ordner_name="Empty", org=self.org)
+        self.client.force_login(self.freiwillige_user)
+        response = self.client.post(reverse('remove_ordner'), data={'ordner_id': empty_folder.id})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Ordner2.objects.filter(id=empty_folder.id).exists())
 
     def test_different_person_cluster_views_access(self):
         """Test access from different PersonCluster views"""

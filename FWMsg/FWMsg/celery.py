@@ -10,6 +10,7 @@ from Global.send_email import send_aufgaben_email, send_new_aufgaben_email
 from datetime import datetime, timedelta
 from django.db.models import Q
 from django.core.mail import mail_admins, send_mail
+from django.utils.html import escape
 
 ###
 # start celery:
@@ -193,7 +194,7 @@ def send_email_aufgaben_daily(self):
         if response_json['aufgaben_failed']:
             failed_tasks_list = "<ul style='margin: 8px 0; padding-left: 20px;'>"
             for failed in response_json['aufgaben_failed']:
-                failed_tasks_list += f"<li style='margin: 4px 0;'>{failed.get('name', 'Unbekannt')} (User: {failed.get('user', 'Unbekannt')}, ID: {failed.get('id', 'N/A')})</li>"
+                failed_tasks_list += f"<li style='margin: 4px 0;'>{escape(failed.get('name', 'Unbekannt'))} (User: {escape(failed.get('user', 'Unbekannt'))}, ID: {escape(failed.get('id', 'N/A'))})</li>"
             failed_tasks_list += "</ul>"
         else:
             failed_tasks_list = "<p style='margin: 8px 0; color: #6c757d;'>Keine Fehler</p>"
@@ -203,8 +204,8 @@ def send_email_aufgaben_daily(self):
         if response_json['new_aufgaben_sent']:
             new_tasks_sent_list = "<ul style='margin: 8px 0; padding-left: 20px;'>"
             for sent in response_json['new_aufgaben_sent']:
-                aufgaben_names = ', '.join(sent.get('aufgaben', []))
-                new_tasks_sent_list += f"<li style='margin: 4px 0;'>{sent.get('user', 'Unbekannt')}: {aufgaben_names}</li>"
+                aufgaben_names = escape(', '.join(sent.get('aufgaben', [])))
+                new_tasks_sent_list += f"<li style='margin: 4px 0;'>{escape(sent.get('user', 'Unbekannt'))}: {aufgaben_names}</li>"
             new_tasks_sent_list += "</ul>"
         else:
             new_tasks_sent_list = "<p style='margin: 8px 0; color: #6c757d;'>Keine neuen Aufgaben</p>"
@@ -214,8 +215,8 @@ def send_email_aufgaben_daily(self):
         if response_json['new_aufgaben_failed']:
             new_tasks_failed_list = "<ul style='margin: 8px 0; padding-left: 20px;'>"
             for failed in response_json['new_aufgaben_failed']:
-                aufgaben_names = ', '.join(failed.get('aufgaben', []))
-                new_tasks_failed_list += f"<li style='margin: 4px 0;'>{failed.get('user', 'Unbekannt')}: {aufgaben_names}</li>"
+                aufgaben_names = escape(', '.join(failed.get('aufgaben', [])))
+                new_tasks_failed_list += f"<li style='margin: 4px 0;'>{escape(failed.get('user', 'Unbekannt'))}: {aufgaben_names}</li>"
             new_tasks_failed_list += "</ul>"
         else:
             new_tasks_failed_list = "<p style='margin: 8px 0; color: #6c757d;'>Keine Fehler</p>"

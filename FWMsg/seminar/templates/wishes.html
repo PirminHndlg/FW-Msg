@@ -1,4 +1,5 @@
 {% extends "seminar_base.html" %}
+{% load static %}
 {% block content %}
 
 <div class="headline_container">
@@ -14,8 +15,7 @@
                      alt="Bild von {{ f.user.first_name }} {{ f.user.last_name }}"
                      class="rounded-circle object-fit-cover" width="40" height="40" role="button"
                      data-bs-toggle="modal" data-bs-target="#imageModal"
-                     onclick="document.getElementById('imageModalImg').src = this.src"
-                     onerror="this.onerror=null; this.src='../static/img/default_img.png';">
+                     data-fallback-src="{% static 'img/default_img.png' %}">
                 {{ f.user.first_name }} {{ f.user.last_name }}
             </div>
             <ul class="list-group list-group-flush">
@@ -38,5 +38,12 @@
         </div>
     </div>
 </div>
+
+<script nonce="{{ csp_nonce }}">
+    // Show the clicked profile picture in the modal
+    document.getElementById('imageModal').addEventListener('show.bs.modal', function (event) {
+        document.getElementById('imageModalImg').src = event.relatedTarget.src;
+    });
+</script>
 
 {% endblock %}

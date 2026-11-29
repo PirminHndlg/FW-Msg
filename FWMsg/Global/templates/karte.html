@@ -43,7 +43,7 @@
                         {% endfor %}
                     </div>
                     <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-                        <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+                        <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
                             <option value="{% url 'karte' %}?person_cluster_filter=None">{% trans 'Alle' %}</option>
                             {% for person_cluster in person_clusters %}
                                 <option value="{% url 'karte' %}?person_cluster_filter={{ person_cluster.id }}" {% if current_person_cluster == person_cluster %}selected{% endif %}>
@@ -154,7 +154,7 @@
                     <div class="d-flex justify-content-between w-100" id="normalFooter">
                         <div>
                             {% if is_editing %}
-                                <button type="button" class="btn btn-danger rounded-4" onclick="showDeleteConfirm()">
+                                <button type="button" class="btn btn-danger rounded-4" data-action="showDeleteConfirm" data-args='[]'>
                                     <i class="bi bi-trash me-1"></i>
                                     {% trans "Löschen" %}
                                 </button>
@@ -183,10 +183,10 @@
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2">
-                            <button type="button" class="btn btn-secondary rounded-4" onclick="hideDeleteConfirm()">
+                            <button type="button" class="btn btn-secondary rounded-4" data-action="hideDeleteConfirm" data-args='[]'>
                                 {% trans "Abbrechen" %}
                             </button>
-                            <button type="button" class="btn btn-danger rounded-4" onclick="deleteLocation()">
+                            <button type="button" class="btn btn-danger rounded-4" data-action="deleteLocation" data-args='[]'>
                                 <i class="bi bi-trash me-1"></i>
                                 {% trans "Jetzt löschen" %}
                             </button>
@@ -293,7 +293,7 @@
 </style>
 
 <script src="{% static 'dist/ol.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 var map;
 var vectorSource;
 

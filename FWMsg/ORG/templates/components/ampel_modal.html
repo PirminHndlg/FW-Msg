@@ -42,13 +42,13 @@
                 <a id="modalMessageBtn" href="#" class="btn btn-outline-primary">
                     <i class="bi bi-chat-dots"></i> {% trans 'Nachricht' %}
                 </a>
-                <button type="button" id="modalReadBtn" class="btn btn-primary" onclick="markAsRead()"><i class="bi bi-check-circle-fill"></i> {% trans 'Gelesen' %}</button>
+                <button type="button" id="modalReadBtn" class="btn btn-primary" data-action="markAsRead" data-args='[]'><i class="bi bi-check-circle-fill"></i> {% trans 'Gelesen' %}</button>
             </div>
         </div>
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     let ampel_id = null;
     function markAsRead() {
         fetch(`{% url 'ampel_mark_as_read' %}?id=${ampel_id}`, {

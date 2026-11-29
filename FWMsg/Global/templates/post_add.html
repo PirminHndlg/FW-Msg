@@ -168,7 +168,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     document.addEventListener('DOMContentLoaded', function() {
         const hasSurveyCheckbox = document.getElementById('{{ form.has_survey.id_for_label }}');
         const surveySection = document.getElementById('survey-section');

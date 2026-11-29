@@ -46,7 +46,7 @@
                     <label for="calendarFeedUrl" class="form-label">{% trans "Kalender Feed URL" %}</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="calendarFeedUrl" value="{{ request.scheme }}://{{ request.get_host }}{% url 'kalender_abbonement' request.user.customuser.ensure_calendar_token %}" readonly>
-                        <button class="btn btn-primary" type="button" onclick="copyCalendarUrl()">
+                        <button class="btn btn-primary" type="button" data-action="copyCalendarUrl" data-args='[]'>
                             <span class="d-flex align-items-center justify-content-center">
                                 <i class="bi bi-clipboard me-2"></i>{% trans "Kopieren" %}
                             </span>
@@ -131,7 +131,7 @@
 <script src="{% static 'fullcalendar/themes/classic/global.js' %}"></script>
 <script src="{% static 'fullcalendar/locales/de/global.js' %}"></script>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     let calendarEvents = [];
     let touchStartX = 0;
     let touchEndX = 0;
@@ -269,15 +269,17 @@
                 return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
             }
 
-            function escapeHtml(text) {
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
+            // Builds DOM nodes; text goes through textContent, never through HTML parsing.
+            function createEl(tag, className, text) {
+                const el = document.createElement(tag);
+                el.className = className;
+                if (text !== undefined) el.textContent = text;
+                return el;
             }
 
             function hideDayDetails() {
                 dayDetailsEl.classList.add('d-none');
-                dayDetailsEl.innerHTML = '';
+                dayDetailsEl.replaceChildren();
                 calendarEl.querySelectorAll('.fw-cal-day-selected').forEach(el => el.classList.remove('fw-cal-day-selected'));
             }
 
@@ -297,9 +299,9 @@
                 if (dayCell) dayCell.classList.add('fw-cal-day-selected');
 
                 const timeFormat = { hour: '2-digit', minute: '2-digit' };
-                let html = '<div class="fw-cal-details-date">' + escapeHtml(dayStart.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })) + '</div>';
+                const nodes = [createEl('div', 'fw-cal-details-date', dayStart.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' }))];
                 if (events.length === 0) {
-                    html += '<div class="text-muted small py-2">{% trans "Keine Termine an diesem Tag" %}</div>';
+                    nodes.push(createEl('div', 'text-muted small py-2', '{% trans "Keine Termine an diesem Tag" %}'));
                 }
                 events.forEach(ev => {
                     let time = '{% trans "Ganztägig" %}';
@@ -308,14 +310,16 @@
                         if (ev.end) time += ' – ' + ev.end.toLocaleTimeString(language, timeFormat);
                     }
                     // Jede Zeile verlinkt auf den Termin bzw. das Profil (Geburtstage)
-                    const tag = ev.url ? 'a' : 'div';
-                    html += '<' + tag + ' class="fw-cal-details-event"' + (ev.url ? ' href="' + escapeHtml(ev.url) + '"' : '') + '>'
-                        + '<span class="fw-cal-details-time">' + escapeHtml(time) + '</span>'
-                        + '<span class="fw-cal-details-title">' + escapeHtml(ev.title) + '</span>'
-                        + (ev.url ? '<i class="bi bi-chevron-right fw-cal-details-chevron"></i>' : '')
-                        + '</' + tag + '>';
+                    const row = createEl(ev.url ? 'a' : 'div', 'fw-cal-details-event');
+                    if (ev.url) row.href = ev.url;
+                    row.append(
+                        createEl('span', 'fw-cal-details-time', time),
+                        createEl('span', 'fw-cal-details-title', ev.title),
+                    );
+                    if (ev.url) row.append(createEl('i', 'bi bi-chevron-right fw-cal-details-chevron'));
+                    nodes.push(row);
                 });
-                dayDetailsEl.innerHTML = html;
+                dayDetailsEl.replaceChildren(...nodes);
                 dayDetailsEl.classList.remove('d-none');
             }
 

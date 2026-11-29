@@ -14,7 +14,7 @@
     {% trans "Bitte wählen Sie eine Farbe aus" %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     document.addEventListener('DOMContentLoaded', function() {
         let ampelElements = document.querySelectorAll('.ampel_element');
         let ampelInput = document.querySelector('input[name="{{ form.status.name }}"]');

@@ -625,11 +625,8 @@ server {
         access_log off;
     }
 
-    location /media/ {
-        alias ${APP_DIR}/media/;
-        expires 7d;
-        access_log off;
-    }
+    # No location for /media/: uploads (applications, documents, chat files)
+    # are only served by the Django views, which check login and permissions.
 
     # Strict rate limit on login / auth endpoints
     location ~* ^/(login|accounts/login|api/token|admin/login) {

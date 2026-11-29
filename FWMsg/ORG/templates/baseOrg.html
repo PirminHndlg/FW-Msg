@@ -213,7 +213,7 @@
 
     {% endblock %}
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
       document.addEventListener('DOMContentLoaded', function () {
         // Handle person cluster selection
         document.querySelectorAll('[data-person-cluster]').forEach((item) => {

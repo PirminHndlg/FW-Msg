@@ -94,7 +94,7 @@
                             </a>
                             {% if not mfa_required %}
                                 <form method="post" action="{% url 'mfa_disable' %}" class="list-group-item setting-item"
-                                      onsubmit="return confirm('{% trans "Zwei-Faktor-Authentifizierung wirklich deaktivieren? Alle Passkeys, Authenticator-Apps und Wiederherstellungscodes werden entfernt." %}');">
+                                      data-confirm="{% trans "Zwei-Faktor-Authentifizierung wirklich deaktivieren? Alle Passkeys, Authenticator-Apps und Wiederherstellungscodes werden entfernt." %}">
                                     {% csrf_token %}
                                     <div class="d-flex align-items-center">
                                         <div class="setting-icon me-3">
@@ -187,7 +187,7 @@
                                     <p class="mb-0 text-muted small">{% trans "Alle E-Mail-Benachrichtigungen ein- oder ausschalten" %}</p>
                                 </div>
                                 <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="emailNotifications" onchange="toggleEmailNotifications(this.checked)" {% if request.user.customuser.mail_notifications %}checked{% endif %}>
+                                    <input class="form-check-input" type="checkbox" id="emailNotifications" data-action-change="toggleEmailNotifications" {% if request.user.customuser.mail_notifications %}checked{% endif %}>
                                     <label class="form-check-label" for="emailNotifications"></label>
                                 </div>
                             </div>
@@ -248,7 +248,7 @@
                         <form action="{% url 'set_language' %}" method="post" class="d-inline">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="{{ request.path }}">
-                            <select class="form-select" name="language" onchange="this.form.submit()">
+                            <select class="form-select" name="language" data-submit-on-change>
                                 {% get_current_language as CURRENT_LANGUAGE %}
                                 {% get_available_languages as LANGUAGES %}
                                 
@@ -371,8 +371,9 @@
         </div>
     </div>
 
-    <script>
-        function toggleEmailNotifications(value) {
+    <script nonce="{{ csp_nonce }}">
+        function toggleEmailNotifications(checkbox) {
+            const value = checkbox.checked;
             fetch("{% url 'unsubscribe_mail_notifications' request.user.id request.user.customuser.mail_notifications_unsubscribe_auth_key %}?value=" + value)
                 .catch(error => {
                     console.error('Error:', error);

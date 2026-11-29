@@ -499,7 +499,7 @@
     </nav>
 
     <script src="{% static 'js/base.js' %}"></script>
-    <script>
+    <script nonce="{{ csp_nonce }}">
       // Function to highlight current page
       function highlightCurrentPage() {
         const currentPath = window.location.pathname;

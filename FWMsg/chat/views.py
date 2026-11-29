@@ -421,7 +421,7 @@ def create_chat_group(request):
         'form': form,
         'available_users': available_users,
         'person_clusters': person_clusters,
-        'cluster_members_json': json.dumps(cluster_members),
+        'cluster_members': cluster_members,
     }
     context = check_organization_context(request, context)
     return render(request, 'create-chat-group.html', context)

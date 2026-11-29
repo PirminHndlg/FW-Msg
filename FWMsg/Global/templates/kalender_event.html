@@ -98,7 +98,7 @@
           {% if kalender_event.location %}
           <div class="row mb-4">
             <div class="col-12">
-              <div class="location-card p-3 rounded-3 bg-light border-start border-primary border-3 cursor-pointer" onclick="copyLocation('{{ kalender_event.location|escapejs }}')">
+              <div class="location-card p-3 rounded-3 bg-light border-start border-primary border-3 cursor-pointer" data-action="copyLocation" data-args='["{{ kalender_event.location|escapejs }}"]'>
                 <div class="d-flex align-items-center">
                   <span class="location-icon bg-primary rounded-circle d-flex align-items-center justify-content-center me-3">
                     <i class="bi bi-geo-alt text-white"></i>
@@ -164,7 +164,7 @@
   }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   async function copyLocation(location) {
     try {
       // Modern browsers - use Clipboard API

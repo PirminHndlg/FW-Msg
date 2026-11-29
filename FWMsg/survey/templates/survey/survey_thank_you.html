@@ -72,7 +72,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function copyCurrentUrl() {
     const surveyUrl = "{{ request.scheme }}://{{ request.get_host }}{% url 'survey:survey_detail' survey.survey_key %}";
     

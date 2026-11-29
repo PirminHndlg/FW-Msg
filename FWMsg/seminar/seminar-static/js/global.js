@@ -59,6 +59,15 @@ function postForm(path, params) {
         }
     }
 
+    // The seminar views require the CSRF token (no csrf_exempt).
+    let csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    let csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    let csrfField = document.createElement('input');
+    csrfField.setAttribute('type', 'hidden');
+    csrfField.setAttribute('name', 'csrfmiddlewaretoken');
+    csrfField.setAttribute('value', csrfInput ? csrfInput.value : (csrfMatch ? decodeURIComponent(csrfMatch[1]) : ''));
+    form.appendChild(csrfField);
+
     document.body.appendChild(form);
     form.submit();
 }

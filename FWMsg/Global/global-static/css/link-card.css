@@ -1,0 +1,87 @@
+/* Link cards for external links in documents (components/link_card.html).
+   Icon or initial and colour come from the URL (link_card filter): nothing is
+   loaded from the linked site. */
+
+.link-card {
+    height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    padding: .75rem;
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    color: var(--bs-body-color);
+    transition: background-color .15s ease-in-out;
+}
+
+.link-card:hover,
+.link-card:focus-visible {
+    background-color: var(--bs-secondary-bg, #e9ecef);
+}
+
+.link-card-badge {
+    width: 3rem;
+    height: 3rem;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 1.4rem;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: 0 .125rem .35rem rgba(0, 0, 0, .15);
+    transition: transform .15s ease-in-out;
+}
+
+.link-card:hover .link-card-badge,
+.link-card:focus-visible .link-card-badge {
+    transform: scale(1.06);
+}
+
+.link-card-domain {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+.link-card-hint {
+    font-size: .75rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.link-card-hint .bi {
+    font-size: .7rem;
+    margin-right: .15rem;
+}
+
+/* Colours for other domains, chosen from the domain name */
+.link-card-color-0 { background-color: #3f6fd8; }
+.link-card-color-1 { background-color: #2e9e8f; }
+.link-card-color-2 { background-color: #d9822b; }
+.link-card-color-3 { background-color: #8e5bd0; }
+.link-card-color-4 { background-color: #d0486b; }
+.link-card-color-5 { background-color: #4a9d4a; }
+.link-card-color-6 { background-color: #5a6b7d; }
+.link-card-color-7 { background-color: #b8860b; }
+
+/* Known services */
+.link-card-brand-google { background-color: #4285f4; }
+.link-card-brand-youtube { background-color: #ff0000; }
+.link-card-brand-github { background-color: #24292f; }
+.link-card-brand-dropbox { background-color: #0061fe; }
+.link-card-brand-microsoft { background-color: #0078d4; }
+.link-card-brand-wikipedia { background-color: #3b3b3b; }
+.link-card-brand-instagram { background-color: #e1306c; }
+.link-card-brand-facebook { background-color: #1877f2; }
+.link-card-brand-linkedin { background-color: #0a66c2; }
+.link-card-brand-spotify { background-color: #1db954; }
+.link-card-brand-vimeo { background-color: #1ab7ea; }
+.link-card-brand-whatsapp { background-color: #25d366; }
+.link-card-brand-telegram { background-color: #26a5e4; }
+.link-card-brand-pdf { background-color: #d93025; }

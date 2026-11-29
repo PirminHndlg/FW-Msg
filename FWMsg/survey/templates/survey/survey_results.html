@@ -275,7 +275,7 @@
                     <input type="text" class="form-control" 
                            value="{{ request.scheme }}://{{ request.get_host }}{% url 'survey:survey_detail' survey.survey_key %}"
                            readonly id="survey-url">
-                    <button class="btn btn-primary" type="button" onclick="copyToClipboard('survey-url')">
+                    <button class="btn btn-primary" type="button" data-action="copyToClipboard" data-args='["survey-url"]'>
                         <i class="fas fa-copy me-1"></i>{% trans "Copy URL" %}
                     </button>
                 </div>
@@ -286,7 +286,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function copyToClipboard(elementId) {
     const element = document.getElementById(elementId);
     element.select();

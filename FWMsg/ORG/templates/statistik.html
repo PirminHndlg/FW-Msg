@@ -82,7 +82,7 @@
                 {% endfor %}
             </div>
             <div class="d-flex gap-2 align-items-center d-md-none flex-grow-1">
-                <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+                <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
                     <option value="{% url 'statistik' %}?person_cluster_filter=None" {% if not current_person_cluster %}selected{% endif %}>
                         {% trans 'Alle' %}
                     </option>
@@ -176,7 +176,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 let currentChart = null;
 
 // Function to generate colors with good contrast

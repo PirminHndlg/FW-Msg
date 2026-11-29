@@ -39,7 +39,7 @@
                             <!-- Select All -->
                             <div class="form-check mb-3">
                                 <input type="checkbox" class="form-check-input" name="check_all"
-                                    onclick="checkAll(this)" id="checkAllFw">
+                                    data-action="checkAll" id="checkAllFw">
                                 <label class="form-check-label" for="checkAllFw">
                                     {% trans "Alle Freiwillige auswählen" %}
                                 </label>
@@ -55,7 +55,7 @@
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox"
                                                         id="checkbox_fw_{{ fw.id }}" name="freiwillige"
-                                                        value="{{ fw.id }}" onclick="checkedbox(this)">
+                                                        value="{{ fw.id }}" data-action="checkedbox">
                                                     <label class="form-check-label" for="checkbox_fw_{{ fw.id }}">
                                                         {{ fw }}
                                                     </label>
@@ -109,7 +109,7 @@
                                     <!-- Select All -->
                                     <div class="form-check mb-3">
                                         <input type="checkbox" class="form-check-input" name="check_all"
-                                            onclick="checkAll(this)" id="checkAllAufgaben">
+                                            data-action="checkAll" id="checkAllAufgaben">
                                         <label class="form-check-label" for="checkAllAufgaben">
                                             {% trans "Alle Aufgaben auswählen" %}
                                         </label>
@@ -125,7 +125,7 @@
                                                         <div class="form-check">
                                                             <input class="form-check-input" type="checkbox"
                                                                 id="checkbox_aufgabe_{{ aufgabe.id }}" name="aufgaben"
-                                                                value="{{ aufgabe.id }}" onclick="checkedbox(this)">
+                                                                value="{{ aufgabe.id }}" data-action="checkedbox">
                                                             <label class="form-check-label"
                                                                 for="checkbox_aufgabe_{{ aufgabe.id }}">
                                                                 {{ aufgabe }}
@@ -155,7 +155,7 @@
                                     <!-- Select All -->
                                     <div class="form-check mb-3">
                                         <input type="checkbox" class="form-check-input" name="check_all"
-                                            onclick="checkAll(this)" id="checkAllProfile">
+                                            data-action="checkAll" id="checkAllProfile">
                                         <label class="form-check-label" for="checkAllProfile">
                                             {% trans "Alle Profile auswählen" %}
                                         </label>
@@ -171,7 +171,7 @@
                                                         <div class="form-check">
                                                             <input class="form-check-input" type="checkbox"
                                                                 id="checkbox_profil_{{ profil.id }}" name="profil"
-                                                                value="{{ profil.id }}" onclick="checkedbox(this)">
+                                                                value="{{ profil.id }}" data-action="checkedbox">
                                                             <label class="form-check-label"
                                                                 for="checkbox_profil_{{ profil.id }}">
                                                                 {{ profil }}
@@ -201,7 +201,7 @@
 </div>
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
     // Search functionality
     $(document).ready(function () {
         $("input[name='mySearch']").on("keyup", function () {

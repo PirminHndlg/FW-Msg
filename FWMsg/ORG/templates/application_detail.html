@@ -241,7 +241,7 @@
     </div>
   </div>
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     document.addEventListener('DOMContentLoaded', function() {
       const selectAllCheckbox = document.getElementById('selectAllQuestions');
       const questionCheckboxes = document.querySelectorAll('.question-checkbox');

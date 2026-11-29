@@ -10,7 +10,7 @@
       <div class="emoji-buttons d-flex flex-grow-1 gap-1 flex-wrap" data-bild-id="{{ bild.id|default:'' }}">
         {% with my_reaction=bild|get_my_reaction:request.user %}
           {% for reaction in bild.get_reaction_summary %}
-            <button type="button" onclick="interactionButtonPressed(this)" class="emoji-reaction-btn p-1 {% if my_reaction and my_reaction.emoji == reaction.emoji %}active{% endif %}" data-interaction-url="{% url 'toggle_reaction_to_bild' bild.id reaction.emoji %}">
+            <button type="button" data-action="interactionButtonPressed" class="emoji-reaction-btn p-1 {% if my_reaction and my_reaction.emoji == reaction.emoji %}active{% endif %}" data-interaction-url="{% url 'toggle_reaction_to_bild' bild.id reaction.emoji %}">
               <span class="emoji-icon">{{ reaction.emoji }}</span>
               <span class="reaction-count">{{ reaction.count }}</span>
             </button>
@@ -20,7 +20,7 @@
 
       <!-- View All Reactions Button -->
       {% if bild.reactions.count > 0 %}
-          <i class="bi bi-info-circle cursor-pointer p-2 m-0" onclick="showReactionsModal({{ bild.id|default:'null' }})" title="{% trans 'Alle Reaktionen anzeigen' %}"></i>
+          <i class="bi bi-info-circle cursor-pointer p-2 m-0" data-action="showReactionsModal" data-args='[{{ bild.id|default:'null' }}]' title="{% trans 'Alle Reaktionen anzeigen' %}"></i>
       {% endif %}
     </div>
   </div>
@@ -82,7 +82,7 @@
                 <p class="mb-0 comment-text">{{ comment.comment }}</p>
               </div>
               {% if comment.user == request.user or request.user.role == 'O' %}
-                <form method="post" action="{% url 'remove_comment_from_bild' comment.id %}" class="d-inline" onsubmit="return confirm('{% trans 'Kommentar wirklich löschen?' %}')">
+                <form method="post" action="{% url 'remove_comment_from_bild' comment.id %}" class="d-inline" data-confirm="{% trans 'Kommentar wirklich löschen?' %}">
                   {% csrf_token %}
                   <button type="submit" class="btn btn-sm btn-link text-danger p-0 comment-delete-btn" title="{% trans 'Löschen' %}">
                     <i class="bi bi-trash"></i>
@@ -435,7 +435,7 @@
 }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // Auto-resize comment textarea
 document.addEventListener('DOMContentLoaded', function() {
   const commentInputs = document.querySelectorAll('.comment-input');

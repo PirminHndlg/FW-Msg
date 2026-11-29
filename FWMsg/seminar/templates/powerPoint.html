@@ -422,7 +422,7 @@
                             class="btn btn-outline-light vote-btn fw-semibold {% if freiwilliger.endbewertung == 'G' %}active{% endif %}"
                             id="geeignet"
                             data-vote="G"
-                            onclick="voteHandler('G')"
+                            data-action="voteHandler" data-args='["G"]'
                             style="border-color: var(--seminar-green); {% if freiwilliger.endbewertung == 'G' %}background-color: var(--seminar-green);{% endif %}"
                             aria-label="Als geeignet markieren">
                         <i class="bi bi-check-circle me-1"></i><span class="d-none d-sm-inline">Geeignet</span>
@@ -431,7 +431,7 @@
                             class="btn btn-outline-light vote-btn fw-semibold {% if freiwilliger.endbewertung == 'B' %}active{% endif %}"
                             id="bedingt"
                             data-vote="B"
-                            onclick="voteHandler('B')"
+                            data-action="voteHandler" data-args='["B"]'
                             style="border-color: var(--seminar-yellow); {% if freiwilliger.endbewertung == 'B' %}background-color: var(--seminar-yellow);{% endif %}"
                             aria-label="Als bedingt geeignet markieren">
                         <i class="bi bi-dash-circle me-1"></i><span class="d-none d-sm-inline">Bedingt</span>
@@ -440,7 +440,7 @@
                             class="btn btn-outline-light vote-btn fw-semibold {% if freiwilliger.endbewertung == 'N' %}active{% endif %}"
                             id="nicht"
                             data-vote="N"
-                            onclick="voteHandler('N')"
+                            data-action="voteHandler" data-args='["N"]'
                             style="border-color: var(--seminar-red); {% if freiwilliger.endbewertung == 'N' %}background-color: var(--seminar-red);{% endif %}"
                             aria-label="Als nicht geeignet markieren">
                         <i class="bi bi-x-circle me-1"></i><span class="d-none d-sm-inline">Nicht geeignet</span>
@@ -461,14 +461,14 @@
                 </button>
                 {% endif %}
                 <button class="btn btn-light rounded-circle nav-btn"
-                        onclick="navigateTo('{{back}}')"
+                        data-action="navigateTo" data-args='["{{ back|escapejs }}"]'
                         {% if back == -1 %}disabled{% endif %}
                         aria-label="Vorheriger Teilnehmer"
                         title="Vorheriger (←)">
                     <i class="bi bi-arrow-left"></i>
             </button>
                 <button class="btn btn-light rounded-circle nav-btn"
-                        onclick="navigateTo('{{next}}')"
+                        data-action="navigateTo" data-args='["{{ next|escapejs }}"]'
                         {% if next == -1 %}disabled{% endif %}
                         aria-label="Nächster Teilnehmer"
                         title="Nächster (→)">
@@ -488,7 +488,7 @@
 </footer>
 
 <!-- ========== JavaScript Code ========== -->
-<script>
+<script nonce="{{ csp_nonce }}">
 'use strict';
 
 // ========== Configuration & Constants ==========

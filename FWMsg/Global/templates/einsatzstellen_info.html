@@ -57,7 +57,7 @@
             {% endfor %}
           </div>
           <div class="d-lg-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'einsatzstellen_info' %}?land_filter=None">{% trans 'Alle' %}</option>
               {% for land_group in laender_list %}
                 <option value="{% url 'einsatzstellen_info' %}?land_filter={{ land_group.grouper.id }}" {% if current_land.id == land_group.grouper.id %}selected{% endif %}>
@@ -312,7 +312,7 @@
   {% endif %}
 
   <!-- Filter JavaScript -->
-  <script>
+  <script nonce="{{ csp_nonce }}">
     document.addEventListener('DOMContentLoaded', function() {
       // Get all filter buttons
       const filterButtons = document.querySelectorAll('[data-filter]');
