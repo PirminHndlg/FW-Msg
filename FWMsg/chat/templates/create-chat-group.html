@@ -177,7 +177,7 @@
 </div>
 
 {{ cluster_members|json_script:"cluster-members" }}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   const clusterMembers = JSON.parse(document.getElementById('cluster-members').textContent);
   const cards      = document.querySelectorAll('.user-card[data-user-id]');

@@ -1,0 +1,16 @@
+{% load dokument_filter %}
+{% load i18n %}
+{# Card for an external link (documents). Built from the URL only, see the link_card filter. #}
+{# Styles: css/link-card.css #}
+{% with card=link|link_card %}
+<a href="{{ link }}" target="_blank" rel="noopener noreferrer" class="link-card card-img-top rounded-top-4 text-decoration-none">
+    <span class="link-card-badge {{ card.color }}" aria-hidden="true">
+        {% if card.icon %}<i class="bi {{ card.icon }}"></i>{% else %}{{ card.initial }}{% endif %}
+    </span>
+    <span class="link-card-domain">{{ card.domain }}</span>
+    <span class="link-card-hint">
+        <i class="bi bi-box-arrow-up-right"></i>
+        {% if card.label %}{{ card.label }}{% else %}{% trans "Externer Link" %}{% endif %}
+    </span>
+</a>
+{% endwith %}

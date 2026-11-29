@@ -97,7 +97,7 @@
 </div>
 
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   const POLL_URL = '{% url "ajax_chat_list_updates" %}';
   const badge = document.querySelector('.card-header .badge');

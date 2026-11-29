@@ -215,7 +215,7 @@
 {% endblock %}
 
 {% if user.role == 'O' or user.role == 'T' or user.role == 'E' %}
-<script>
+<script nonce="{{ csp_nonce }}">
     // Lokal gespeicherte Bewertungen (früher Cookies) übernehmen; gesendet wird mit Refresh
     const seminar_sync_url = "{% url 'seminar_sync' %}";
     const seminar_user_id = "{{ user.id }}";
@@ -225,7 +225,7 @@
 </script>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
     // Add active class to current page navigation link
     document.addEventListener('DOMContentLoaded', function() {
         const currentPath = window.location.pathname;

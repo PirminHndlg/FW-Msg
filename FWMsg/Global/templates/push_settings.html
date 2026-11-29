@@ -343,7 +343,7 @@
                           {% endif %}
                         </small>
                       </div>
-                      <a href="{% url 'remove_subscription' subscription.id %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('{% trans 'Bist du sicher, dass du dieses Gerät entfernen möchtest?' %}')"><i class="bi bi-trash"></i></a>
+                      <a href="{% url 'remove_subscription' subscription.id %}" class="btn btn-sm btn-outline-danger" data-confirm="{% trans 'Bist du sicher, dass du dieses Gerät entfernen möchtest?' %}"><i class="bi bi-trash"></i></a>
                     </div>
                   </li>
                 {% endfor %}
@@ -365,7 +365,7 @@
   {% csrf_token %}
 
   <script src="{% static 'js/push-notifications.js' %}"></script>
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // Update UI based on push notification status
     async function updatePushUI() {
       const statusIndicator = document.getElementById('pushStatusIndicator')

@@ -5,8 +5,9 @@
         {% if action_url %}
         href="{{ action_url }}"
         {% endif %}
-        {% if onclick %}
-        onclick="{{ onclick }}"
+        {% if action %}
+        data-action="{{ action }}"
+        data-args="{{ action_args }}"
         {% endif %}
         class="btn btn-sm btn-outline-{{ color }} d-flex align-items-baseline gap-1 text-nowrap"
         {% if title %}

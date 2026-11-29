@@ -46,7 +46,7 @@
                     <label for="calendarFeedUrl" class="form-label">{% trans "Kalender Feed URL" %}</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="calendarFeedUrl" value="{{ request.scheme }}://{{ request.get_host }}{% url 'kalender_abbonement' request.user.customuser.ensure_calendar_token %}" readonly>
-                        <button class="btn btn-primary" type="button" onclick="copyCalendarUrl()">
+                        <button class="btn btn-primary" type="button" data-action="copyCalendarUrl" data-args='[]'>
                             <span class="d-flex align-items-center justify-content-center">
                                 <i class="bi bi-clipboard me-2"></i>{% trans "Kopieren" %}
                             </span>
@@ -131,7 +131,7 @@
 <script src="{% static 'fullcalendar/themes/classic/global.js' %}"></script>
 <script src="{% static 'fullcalendar/locales/de/global.js' %}"></script>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     let calendarEvents = [];
     let touchStartX = 0;
     let touchEndX = 0;

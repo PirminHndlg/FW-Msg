@@ -19,7 +19,7 @@
                 <div class="">
                     <label class="label">Username:</label>
                     {{ form.username }}
-                    <script>
+                    <script nonce="{{ csp_nonce }}">
                         document.getElementById('id_username').classList.add('user_field');
                     </script>
                 </div>
@@ -29,7 +29,7 @@
                 <div class="control">
                     <label class="label">Passwort:</label>
                     {{ form.password }}
-                    <script>
+                    <script nonce="{{ csp_nonce }}">
                         document.getElementById('id_password').classList.add('password_field');
                     </script>
                 </div>

@@ -144,7 +144,7 @@
                 {% endfor %}
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 d-md-none">
-                <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+                <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
                     {% for option in filter_group.options %}
                         <option value="{{ option.url }}" {% if option.is_active %}selected{% endif %}>
                             {{ option.label }}
@@ -179,7 +179,7 @@
             {% if with_quick_edit %}
             <!-- Stylish toggle button for quick edit mode -->
             <div class="form-switch d-flex align-items-center gap-2">
-                <input type="checkbox" id="quickEditCheckbox" class="form-check-input" onchange="toggleQuickEdit()" style="height: 1.5em; width: 2.5em; cursor: pointer;">
+                <input type="checkbox" id="quickEditCheckbox" class="form-check-input" data-action-change="toggleQuickEdit" data-args='[]' style="height: 1.5em; width: 2.5em; cursor: pointer;">
                 <label class="form-check-label fw-semibold mb-0" for="quickEditCheckbox" id="toggleQuickEdit" style="cursor: pointer;">
                     {% trans "Schnell bearbeiten" %} (Beta)
                 </label>
@@ -261,7 +261,7 @@
 {% endif %}
 
 
-<script>
+<script nonce="{{ csp_nonce }}">
 
     {% if checkbox_submit_texts %}
     let currentForm = null;

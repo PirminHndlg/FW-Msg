@@ -84,9 +84,7 @@
                         <div class="mb-4">
                             <div class="form-check">
                                 <input type="checkbox" name="verschwiegenheitspflicht" value="True" required 
-                                       class="form-check-input" id="verschwiegenheitspflicht"
-                                       onchange="if (!this.checked) {this.setCustomValidity('Bitte akzeptiere die Verschwiegenheitserklärung.')} else {this.setCustomValidity('')}"
-                                       oninvalid="this.setCustomValidity('Bitte akzeptiere die Verschwiegenheitserklärung.')">
+                                       class="form-check-input" id="verschwiegenheitspflicht">
                                 <label class="form-check-label" for="verschwiegenheitspflicht">
                                     Ich, <strong id="my_first_name" class="text-primary">{{bewerter.first_name}}</strong> 
                                     <strong id="my_last_name" class="text-primary">{{bewerter.last_name}}</strong>, habe die
@@ -107,13 +105,23 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     document.getElementById('id_first_name').addEventListener('input', function (e) {
-        document.getElementById('my_first_name').innerHTML = e.target.value;
+        document.getElementById('my_first_name').textContent = e.target.value;
     });
 
     document.getElementById('id_last_name').addEventListener('input', function (e) {
-        document.getElementById('my_last_name').innerHTML = e.target.value;
+        document.getElementById('my_last_name').textContent = e.target.value;
+    });
+
+    // German message instead of the browser default for the required checkbox
+    const verschwiegenheitCheckbox = document.getElementById('verschwiegenheitspflicht');
+    const verschwiegenheitMessage = 'Bitte akzeptiere die Verschwiegenheitserklärung.';
+    verschwiegenheitCheckbox.addEventListener('change', function () {
+        this.setCustomValidity(this.checked ? '' : verschwiegenheitMessage);
+    });
+    verschwiegenheitCheckbox.addEventListener('invalid', function () {
+        this.setCustomValidity(verschwiegenheitMessage);
     });
 </script>
 

@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth.views import LoginView, LogoutView
-from .views import logout_view
+from .views import csp_report, logout_view
 from Home import views
 from chat.views import serve_chat_image
 
@@ -45,5 +45,7 @@ urlpatterns = [
     #path('login/', LoginView.as_view(), name='login'),
     path('login/', views.index, name='login'),
     path('logout/', logout_view, name='logout'),
+    # Content Security Policy violation reports (CSP_REPORT_URI in settings)
+    path('csp-report/', csp_report, name='csp_report'),
     path('password_reset/', views.password_reset, name='password_reset'),
 ]

@@ -1,7 +1,7 @@
 {% load static %}
 
 <script src="{% static 'confetti.browser.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 function triggerConfetti() {
     var duration = 1000;
     var end = Date.now() + duration;

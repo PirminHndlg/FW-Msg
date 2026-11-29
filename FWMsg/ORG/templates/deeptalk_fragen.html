@@ -191,7 +191,7 @@
                   {% endif %}
                 </button>
               </form>
-              <form method="post" onsubmit="return confirm('{{ confirm_delete|escapejs }}');">
+              <form method="post" data-confirm="{{ confirm_delete }}">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="frage_id" value="{{ frage.id }}">
@@ -213,7 +213,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const input = document.getElementById('fragenInput');
     const counter = document.getElementById('fragenCharCount');

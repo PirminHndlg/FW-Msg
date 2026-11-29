@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{% static 'css/list_aufgaben.css' %}" />
   
   {# Global URL variables for JavaScript #}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // Define Django URL patterns as global variables for use in external JS files
     window.DJANGO_URLS = {
       editAufgabe: "{% url 'edit_object' 'aufgabe' 999999 %}".replace('/999999', '/{id}'),
@@ -205,7 +205,7 @@
             {% endfor %}
           </div>
           <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'list_aufgaben_table' %}?f=None&person_cluster_filter=None">{% trans 'Alle' %}</option>
               {% for person_cluster in all_person_clusters %}
                 <option value="{% url 'list_aufgaben_table' %}?person_cluster_filter={{ person_cluster.id }}&f=None" {% if current_person_cluster == person_cluster %}selected{% endif %}>
@@ -233,7 +233,7 @@
             {% endfor %}
           </div>
           <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'list_aufgaben_table' %}?f=None&person_cluster_filter={{ current_person_cluster.id }}">{% trans 'Alle' %}</option>
               {% for cluster in aufgaben_cluster %}
                 <option value="{% url 'list_aufgaben_table' %}?f={{ cluster.id }}&person_cluster_filter={{ current_person_cluster.id }}" {% if filter == cluster %}selected{% endif %}>
@@ -379,7 +379,7 @@
             </div>
             <div class="modal-footer border-0 pt-0">
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans 'Abbrechen' %}</button>
-              <button type="button" class="btn btn-danger" id="resetTaskConfirmBtn" onclick="confirmResetTask()">
+              <button type="button" class="btn btn-danger" id="resetTaskConfirmBtn" data-action="confirmResetTask" data-args='[]'>
                 <i class="bi bi-trash me-1"></i>{% trans 'Zuweisungen löschen' %}
               </button>
             </div>
@@ -401,7 +401,7 @@
       </style>
     </div>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
       function showDeleteTaskModal(taskId, taskName, taskFileName, freiwilligerName) {
         const modal = document.getElementById('deleteTaskModal')
         const taskNameElement = document.getElementById('deleteTaskName')
@@ -548,7 +548,7 @@
     </script>
   {% endif %}
   
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // ========================================
     // UTILITY FUNCTIONS & CONSTANTS
     // ========================================

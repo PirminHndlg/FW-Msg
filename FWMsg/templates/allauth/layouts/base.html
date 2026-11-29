@@ -33,6 +33,7 @@ Overrides admin_mfa's admin-styled layout (settings.TEMPLATES DIRS comes first).
         .mfa-qr { max-width: 220px; }
     </style>
     {% block extra_head %}{% endblock extra_head %}
+    <script src="{% static 'js/actions.js' %}"></script>
 </head>
 
 {# Phones: the card starts at the top; larger screens: centred #}

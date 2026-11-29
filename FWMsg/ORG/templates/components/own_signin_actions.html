@@ -10,7 +10,7 @@
     </button>
   </form>
   <form method="post" action="{% url 'deny_own_signin_user' signup.id %}" class="flex-fill"
-        onsubmit="return confirm('{% trans "Registrierung wirklich ablehnen?" %}');">
+        data-confirm="{% trans "Registrierung wirklich ablehnen?" %}">
     {% csrf_token %}
     {% if next_url %}
     <input type="hidden" name="next" value="{{ next_url }}">

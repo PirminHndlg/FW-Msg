@@ -99,7 +99,7 @@
                     </li>
                     <li class="nav-item">
                         <form method="post" action="{% url 'clear_assignments' %}" class="d-inline"
-                              onsubmit="return confirm('Wirklich alle Zuteilungen löschen?');">
+                              data-confirm="Wirklich alle Zuteilungen löschen?">
                             {% csrf_token %}
                             <button type="submit" class="nav-link text-white border-0 bg-transparent">
                                 <i class="bi bi-trash"></i>
@@ -137,7 +137,7 @@
                             <i class="bi bi-geo-alt me-2 text-primary"></i>
                             Einsatzländer und Stellen
                         </h5>
-                        <button type="button" id="expand-all-countries" class="btn btn-sm btn-outline-secondary d-none" onclick="expandAllCountries()">
+                        <button type="button" id="expand-all-countries" class="btn btn-sm btn-outline-secondary d-none" data-action="expandAllCountries" data-args='[]'>
                             <i class="bi bi-arrows-expand me-1"></i>Alle ausklappen
                         </button>
                     </div>
@@ -147,7 +147,7 @@
                                 <div class="country-header d-flex justify-content-between align-items-center mb-3">
                                     {# Ein-/Ausklappen, bleibt für die Browser-Sitzung gespeichert #}
                                     <button type="button" class="country-toggle btn btn-link p-0 text-decoration-none d-flex align-items-center"
-                                            onclick="toggleCountry('{{ land.land.id }}')"
+                                            data-action="toggleCountry" data-args='["{{ land.land.id|escapejs }}"]'
                                             aria-expanded="true" aria-controls="country-body-{{ land.land.id }}">
                                         <i class="bi bi-chevron-down me-2"></i>
                                         <span class="h5 mb-0">
@@ -185,7 +185,7 @@
                                                         <div class="card-body p-2 text-center">
                                                             <button type="button" class="btn btn-sm btn-danger remove-btn"
                                                                     aria-label="Zuteilung entfernen"
-                                                                    onclick="removeAssignment({{ freiwilliger.id }})">
+                                                                    data-action="removeAssignment" data-args='[{{ freiwilliger.id }}]'>
                                                                 <i class="bi bi-x"></i>
                                                             </button>
 
@@ -196,7 +196,7 @@
                                                             <img src="{% url 'serve_profil_picture' freiwilliger.user.customuser.get_identifier %}"
                                                                  class="volunteer-avatar mb-2"
                                                                  alt="{{ freiwilliger.user.first_name }}"
-                                                                 onerror="this.src='{% static 'img/default_img.png' %}'">
+                                                                 data-fallback-src="{% static 'img/default_img.png' %}">
                                                             <div class="small fw-bold">{{ freiwilliger.user.first_name }}</div>
                                                             <div class="small text-muted">{{ freiwilliger.user.last_name }}</div>
                                                             <div class="small text-primary d-flex justify-content-center align-items-center gap-1">
@@ -223,7 +223,7 @@
                                                     <div class="col-md-4 col-lg-3">
                                                         <div class="position-slot d-flex align-items-center justify-content-center"
                                                              data-position-id="{{ stelle.0.id }}"
-                                                             onclick="selectPosition({{ stelle.0.id }}, this)">
+                                                             data-action="selectPosition" data-args='[{{ stelle.0.id }}, {"$": "this"}]'>
                                                             <div class="text-center text-muted">
                                                                 <i class="bi bi-plus-circle fs-2"></i>
                                                                 <div class="small">Freiwillige:r zuweisen</div>
@@ -237,7 +237,7 @@
                                             <div class="col-md-4 col-lg-3">
                                                 <div class="position-slot d-flex align-items-center justify-content-center"
                                                      data-position-id="{{ stelle.0.id }}"
-                                                     onclick="selectPosition({{ stelle.0.id }}, this)">
+                                                     data-action="selectPosition" data-args='[{{ stelle.0.id }}, {"$": "this"}]'>
                                                     <div class="text-center text-muted">
                                                         <i class="bi bi-plus-circle fs-2"></i>
                                                         <div class="small">Freiwillige:r zuweisen</div>
@@ -264,7 +264,7 @@
                             <!-- Laender quick access-->
                             {% for land in laender %}
                                 <a href="#{{ land.land.id }}" class="country-quicklink border rounded p-1" data-einsatzland="{{ land.land.id }}"
-                                   onclick="setCountryCollapsed('{{ land.land.id }}', false)">
+                                   data-action="setCountryCollapsed" data-args='["{{ land.land.id|escapejs }}", false]'>
                                     <span class="fi fi-{{ land.land.code|lower }} me-2"></span>{{ land.land.code }}
                                 </a>
                             {% endfor %}
@@ -313,14 +313,14 @@
                                              data-third-wish-stelle="{{ freiwilliger.third_wish_einsatzstelle.id|default:'' }}"
                                              data-no-wish-land="{{ freiwilliger.no_wish_einsatzland.id|default:'' }}"
                                              data-no-wish-stelle="{{ freiwilliger.no_wish_einsatzstelle.id|default:'' }}"
-                                             onclick="selectVolunteer({{ freiwilliger.id }})">
+                                             data-action="selectVolunteer" data-args='[{{ freiwilliger.id }}]'>
                                             <div class="card-body p-2">
                                                 <div class="d-flex align-items-center">
                                                     <div class="position-relative me-3">
                                                         <img src="{% url 'serve_profil_picture' freiwilliger.user.customuser.get_identifier %}"
                                                              class="volunteer-avatar"
                                                              alt="{{ freiwilliger.user.first_name }}"
-                                                             onerror="this.src='{% static 'img/default_img.png' %}'">
+                                                             data-fallback-src="{% static 'img/default_img.png' %}">
                                                         {% if freiwilliger.endbewertung %}
                                                             <div class="evaluation-badge evaluation-{{ freiwilliger.endbewertung }}"></div>
                                                         {% endif %}
@@ -338,7 +338,7 @@
                                                         <a href="{% url 'evaluate_all' %}?fid={{ freiwilliger.id }}"
                                                            target="_blank"
                                                            class="btn btn-sm btn-outline-info"
-                                                           onclick="event.stopPropagation()">
+                                                           data-stop-propagation>
                                                             <i class="bi bi-info-circle"></i>
                                                         </a>
                                                     </div>
@@ -370,14 +370,14 @@
                                     data-third-wish-stelle="{{ freiwilliger.third_wish_einsatzstelle.id|default:'' }}"
                                     data-no-wish-land="{{ freiwilliger.no_wish_einsatzland.id|default:'' }}"
                                     data-no-wish-stelle="{{ freiwilliger.no_wish_einsatzstelle.id|default:'' }}"
-                                    onclick="selectVolunteer({{ freiwilliger.id }})">
+                                    data-action="selectVolunteer" data-args='[{{ freiwilliger.id }}]'>
                                    <div class="card-body p-2">
                                        <div class="d-flex align-items-center">
                                            <div class="position-relative me-3">
                                                <img src="{% url 'serve_profil_picture' freiwilliger.user.customuser.get_identifier %}"
                                                     class="volunteer-avatar"
                                                     alt="{{ freiwilliger.user.first_name }}"
-                                                    onerror="this.src='{% static 'img/default_img.png' %}'">
+                                                    data-fallback-src="{% static 'img/default_img.png' %}">
                                                {% if freiwilliger.endbewertung %}
                                                    <div class="evaluation-badge evaluation-{{ freiwilliger.endbewertung }}"></div>
                                                {% endif %}
@@ -398,7 +398,7 @@
                                                <a href="{% url 'evaluate_all' %}?fid={{ freiwilliger.id }}"
                                                   target="_blank"
                                                   class="btn btn-sm btn-outline-info"
-                                                  onclick="event.stopPropagation()">
+                                                  data-stop-propagation>
                                                    <i class="bi bi-info-circle"></i>
                                                </a>
                                            </div>
@@ -431,7 +431,7 @@
 
     <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
         let scrollTo = {{ scroll_to|default:0 }};
         let selectedVolunteer = null;
         let selectedPosition = null;

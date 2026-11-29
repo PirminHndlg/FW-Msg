@@ -171,7 +171,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     let refresh_url = "{% url 'refresh' %}"
 
     {% if user.role == 'O' or user.role == 'T' or user.role == 'E' %}

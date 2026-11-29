@@ -197,7 +197,7 @@
       <div class="modal-footer border-top d-flex justify-content-between">
         {% if is_creator %}
           <form method="post" action="{% url 'delete_chat_group' chat.get_identifier %}"
-                onsubmit="return confirm('{% trans "Gruppe wirklich löschen?" %}');">
+                data-confirm="{% trans "Gruppe wirklich löschen?" %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-outline-danger rounded-pill">
               <i class="bi bi-trash me-1"></i>{% trans "Gruppe löschen" %}
@@ -205,7 +205,7 @@
           </form>
         {% else %}
           <form method="post" action="{% url 'leave_chat_group' chat.get_identifier %}"
-                onsubmit="return confirm('{% trans "Gruppe wirklich verlassen?" %}');">
+                data-confirm="{% trans "Gruppe wirklich verlassen?" %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-outline-warning rounded-pill">
               <i class="bi bi-box-arrow-left me-1"></i>{% trans "Gruppe verlassen" %}
@@ -221,7 +221,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   const MANAGE_URL = '{% url "manage_chat_group" chat.get_identifier %}';
   const CSRF = '{{ csrf_token }}';
@@ -366,7 +366,7 @@
 {% include "chat-delete-modal.html" %}
 
 <script src="{% static 'js/chat.js' %}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   const wsUrl = (location.protocol === 'https:' ? 'wss' : 'ws')
               + '://' + location.host
               + '/ws/chat/group/{{ chat.get_identifier }}/';

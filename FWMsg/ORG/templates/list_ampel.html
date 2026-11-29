@@ -63,7 +63,7 @@
             {% endfor %}
           </div>
           <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'list_ampel' %}?person_cluster_filter=None&f={{ filter_this_month }}">{% trans 'Alle' %}</option>
               {% for person_cluster in all_person_clusters %}
                 <option value="{% url 'list_ampel' %}?person_cluster_filter={{ person_cluster.id }}&f={{ filter_this_month }}" {% if current_person_cluster.id == person_cluster.id %}selected{% endif %}>
@@ -90,7 +90,7 @@
             </a>
           </div>
           <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-            <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+            <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
               <option value="{% url 'list_ampel' %}?person_cluster_filter={{ current_person_cluster.id }}&f=None">{% trans 'Alle' %}</option>
               <option value="{% url 'list_ampel' %}?person_cluster_filter={{ current_person_cluster.id }}&f=True" {% if filter_this_month == 'True' %}selected{% endif %}>
                 Ja

@@ -93,7 +93,7 @@
     </div>
     {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
     // Profile Management Functions
     function toggleFormVisibility(show) {
         document.getElementById('form_div').style.display = show ? 'block' : 'none';

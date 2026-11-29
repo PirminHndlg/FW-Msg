@@ -4,8 +4,9 @@
 {% load i18n %}
 
 {% block head %}
+  <link rel="stylesheet" href="{% static 'css/link-card.css' %}">
   <script src="{% static 'js/dokumente.js' %}"></script>
-  <script>
+  <script nonce="{{ csp_nonce }}">
     let is_org = {% if user.role == 'O' %}true{% else %}false{% endif %}
     let ordner_id = '{{ ordner_id }}'
     
@@ -135,7 +136,7 @@
           <h3 class="mb-0">{% trans 'Dokumente' %}</h3>
 
           {% if user.role == 'O' %}
-            <button class="btn btn-sm btn-primary rounded-4" onclick="addOrdner()"><i class="bi bi-folder-plus me-2"></i> {% trans 'Neuer Ordner' %}</button>
+            <button class="btn btn-sm btn-primary rounded-4" data-action="addOrdner" data-args='[]'><i class="bi bi-folder-plus me-2"></i> {% trans 'Neuer Ordner' %}</button>
           {% endif %}
         </div>
 
@@ -153,7 +154,7 @@
                 {% endfor %}
               </div>
               <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-                <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+                <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
                   <option value="{% url 'dokumente' %}?person_cluster_filter=None">{% trans 'Alle' %}</option>
                   {% for person_cluster in person_clusters %}
                     <option value="{% url 'dokumente' %}?person_cluster_filter={{ person_cluster.id }}" {% if current_person_cluster == person_cluster %}selected{% endif %}>

@@ -81,7 +81,7 @@
 
 {% include "components/cascade_modal.html" %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     // Form validation
     const forms = document.querySelectorAll('.needs-validation');

@@ -305,7 +305,7 @@
                                 {% csrf_token %}
                                 <button type="button" id="sendRegistrationMailButton-{{ object.pk }}"
                                         class="btn btn-sm btn-outline-info d-flex align-items-center gap-1"
-                                        onclick="sendRegistrationMail({{ object.pk }})"
+                                        data-action="sendRegistrationMail" data-args='[{{ object.pk }}]'
                                         data-bs-toggle="tooltip"
                                         title="{% trans 'Send Registration Mail' %}">
                                     <i class="bi bi-envelope"></i>
@@ -400,7 +400,7 @@
         {% endif %}
     </div>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
         function sendRegistrationMail(userId) {
             const csrfTokenElement = document.querySelector('[name=csrfmiddlewaretoken]');
             const csrfToken = csrfTokenElement.value;

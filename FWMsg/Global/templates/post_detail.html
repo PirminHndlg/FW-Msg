@@ -180,7 +180,7 @@
 
           <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-3"
-                    onclick="document.getElementById('{{ response_form.image.id_for_label }}').click()">
+                    data-click-target="#{{ response_form.image.id_for_label }}">
               <i class="bi bi-image me-1"></i>{% trans 'Bild' %}
             </button>
             <div class="form-check form-switch mb-0 small">
@@ -232,7 +232,7 @@
     {% endfor %}
   {% endif %}
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     document.addEventListener('DOMContentLoaded', function() {
       // Handle image upload preview
       const imageInput = document.getElementById('{{ response_form.image.id_for_label }}');
@@ -240,7 +240,7 @@
 
       if (imageInput) {
         imageInput.addEventListener('change', function() {
-          imagePreview.innerHTML = '';
+          imagePreview.replaceChildren();
 
           if (this.files && this.files[0]) {
             const reader = new FileReader();
@@ -248,12 +248,22 @@
             reader.onload = function(e) {
               const imgWrapper = document.createElement('div');
               imgWrapper.className = 'position-relative d-inline-block';
-              imgWrapper.innerHTML = `
-                <img src="${e.target.result}" class="img-fluid rounded-3 border shadow-sm" style="max-height: 200px; object-fit: cover;">
-                <button type="button" class="btn btn-sm btn-danger rounded-circle position-absolute top-0 end-0 m-2" onclick="document.getElementById('image-preview-{{ post.id }}').innerHTML = ''; document.getElementById('{{ response_form.image.id_for_label }}').value = '';">
-                  <i class="bi bi-x"></i>
-                </button>
-              `;
+              const img = document.createElement('img');
+              img.src = e.target.result;
+              img.className = 'img-fluid rounded-3 border shadow-sm';
+              img.style.maxHeight = '200px';
+              img.style.objectFit = 'cover';
+              const removeBtn = document.createElement('button');
+              removeBtn.type = 'button';
+              removeBtn.className = 'btn btn-sm btn-danger rounded-circle position-absolute top-0 end-0 m-2';
+              const removeIcon = document.createElement('i');
+              removeIcon.className = 'bi bi-x';
+              removeBtn.appendChild(removeIcon);
+              removeBtn.addEventListener('click', function() {
+                imagePreview.replaceChildren();
+                imageInput.value = '';
+              });
+              imgWrapper.append(img, removeBtn);
               imagePreview.appendChild(imgWrapper);
             };
 

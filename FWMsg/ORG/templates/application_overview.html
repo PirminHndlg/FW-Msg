@@ -35,7 +35,7 @@
               </div>
               <div class="input-group input-group-sm">
                 <input type="text" class="form-control form-control-sm bg-light border-secondary-subtle text-secondary-emphasis font-monospace" value="{{ request.scheme }}://{{ request.get_host }}{% url 'bw_create_account' request.user.org.uuid %}" id="applicationLink" readonly />
-                <button class="btn btn-primary btn-sm" type="button" onclick="copyLink()"><i class="bi bi-clipboard me-1"></i>Kopieren</button>
+                <button class="btn btn-primary btn-sm" type="button" data-action="copyLink" data-args='[]'><i class="bi bi-clipboard me-1"></i>Kopieren</button>
               </div>
               <div class="alert alert-success alert-sm py-1 px-2 mt-2 d-none" id="copySuccess">
                 <i class="bi bi-check-circle-fill me-1"></i>Link kopiert!
@@ -264,7 +264,7 @@
     }
   </style>
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     function copyLink() {
       const linkInput = document.getElementById('applicationLink')
       const copySuccess = document.getElementById('copySuccess')

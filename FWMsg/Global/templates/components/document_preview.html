@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% if dokument.get_document_type|starts_with:'image' %}
-    <img onclick="showImgLarge(this)" 
+    <img data-action="showImgLarge" 
             data-preview-src="{% url 'serve_dokument' dokument.get_identifier %}"
             class="card-img-top img-fluid cursor-pointer rounded-top-4"
             alt="{{ dokument.titel }}">
@@ -35,7 +35,7 @@
             <img data-preview-src="{% url 'serve_dokument' dokument.get_identifier %}?img=True"
                  class="w-100 h-100" style="object-fit: cover;"
                  alt="{% trans 'Video Vorschau' %}"
-                 onerror="this.classList.add('d-none')">
+                 data-hide-on-error>
             <div class="position-absolute top-50 start-50 translate-middle">
                 <i class="bi bi-play-circle-fill text-white" style="font-size: 3rem; opacity: 0.8;"></i>
             </div>
@@ -43,13 +43,7 @@
     </a>
     <span class="badge bg-dark bg-opacity-25">{{ dokument.get_document_suffix }}</span>
 {% elif dokument.link %}
-    <a href="{{ dokument.link }}" target="_blank" class="text-decoration-none">
-        <div class="card-img-top d-flex flex-column align-items-center justify-content-center bg-light rounded-top-4" 
-             style="height: 120px; background-image: url('{{ dokument.link|get_favicon_url }}'); background-size: contain; background-position: center; background-repeat: no-repeat;">
-            <i class="bi bi-link fa-3x text-secondary"></i>
-            <p class="text-muted small">{{ dokument.link|get_short_link }}</p>
-        </div>
-    </a>
+    {% include "components/link_card.html" with link=dokument.link %}
     <hr class="m-0">
 {% elif dokument.dokument %}
     <a href="{% url 'serve_dokument' dokument.get_identifier %}?download=true" class="text-decoration-none">

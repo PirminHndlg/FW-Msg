@@ -40,7 +40,7 @@
                         {% endfor %}
                     </div>
                     <div class="d-flex gap-1 flex-wrap justify-content-center align-items-center d-md-none">
-                        <select class="form-select form-select-sm rounded-4" onchange="window.location.href = this.value;">
+                        <select class="form-select form-select-sm rounded-4" data-navigate-on-change>
                             <option value="{% url 'bilder' %}?person_cluster_filter=None">{% trans 'Alle' %}</option>
                             {% for person_cluster in person_clusters %}
                                 <option value="{% url 'bilder' %}?person_cluster_filter={{ person_cluster.id }}" {% if current_person_cluster == person_cluster %}selected{% endif %}>
@@ -103,7 +103,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
     function showDeleteConfirmation(bildId, imageUrl, titel) {
         createModal('deleteModal', 
             '{% trans "Bild löschen" %}', 

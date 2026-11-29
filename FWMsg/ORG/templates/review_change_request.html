@@ -219,7 +219,7 @@
   }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   // Confirmation for actions
   document.addEventListener('DOMContentLoaded', function() {
     const approveBtn = document.querySelector('button[value="approved"]');

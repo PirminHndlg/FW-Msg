@@ -41,7 +41,7 @@
   }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   function initFullscreenDropZone(fileInputId, options = { multiple: false }) {
     const fileInput = document.getElementById(fileInputId)
     const fullscreenDropZone = document.getElementById('fullscreenDropZone')

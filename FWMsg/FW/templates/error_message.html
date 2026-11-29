@@ -12,7 +12,7 @@
                         {{ message }}
                     </span>
                 </div>
-                <button type="button" class="btn-close" onclick="this.closest('.card').remove()" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-remove-closest=".card" aria-label="Close"></button>
             </div>
         </div>
     {% endfor %}

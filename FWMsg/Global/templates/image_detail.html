@@ -78,7 +78,7 @@
 
 {% block content %}
   <!-- Back Button -->
-  <button class="btn btn-outline-secondary rounded-3 mb-3" style="z-index: 1000;" onclick="history.back()"><i class="bi bi-arrow-left"></i>{% trans 'Zurück' %}</button>
+  <button class="btn btn-outline-secondary rounded-3 mb-3" style="z-index: 1000;" data-action="history.back"><i class="bi bi-arrow-left"></i>{% trans 'Zurück' %}</button>
 
   <div class="card shadow-sm rounded-4 col-12 col-xl-10 mx-auto">
     <div class="card-body">
@@ -93,7 +93,7 @@
           <div id="load-images-in-full-size-button" class="d-flex flex-wrap align-items-center justify-content-center text-center d-none">
             <!-- Button to load images in full size -->
             <small class="text-muted small me-2"><i class="bi bi-info-circle me-1"></i>{% trans 'Die Bilder werden in niedriger Qualität angezeigt.' %}</small>
-            <button class="btn btn-sm btn-outline-secondary rounded-3" onclick="loadImagesInFullSize()"></i>{% trans 'Bilder in voller Größe anzeigen' %}</button>
+            <button class="btn btn-sm btn-outline-secondary rounded-3" data-action="loadImagesInFullSize" data-args='[]'></i>{% trans 'Bilder in voller Größe anzeigen' %}</button>
           </div>
 
         </div>
@@ -149,7 +149,7 @@
   </div>
 
   <script src="{% static 'js/image-interactions.js' %}"></script>
-  <script>
+  <script nonce="{{ csp_nonce }}">
     window.get_reactions_url = "{% url 'get_bild_reactions' 0 %}";
     window.get_profil_picture_url = "{% url 'serve_profil_picture' 0 %}";
     window.get_profil_url = "{% url 'profil' 0 %}";

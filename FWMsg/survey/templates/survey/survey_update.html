@@ -177,7 +177,7 @@
                     <div class="input-group">
                         <input type="text" class="form-control" value="{{ survey.survey_key }}" readonly>
                         <button class="btn btn-outline-secondary" type="button" 
-                                onclick="alert('{% trans "Survey key cannot be changed for security reasons." %}')">
+                                {% trans "Survey key cannot be changed for security reasons." as survey_key_hint %}data-action="alert" data-args='["{{ survey_key_hint|escapejs }}"]'>
                             <i class="fas fa-info-circle"></i>
                         </button>
                     </div>
@@ -190,7 +190,7 @@
                         <input type="text" class="form-control" 
                                value="{{ request.scheme }}://{{ request.get_host }}{% url 'survey:survey_detail' survey.survey_key %}"
                                readonly id="survey-url">
-                        <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('survey-url')">
+                        <button class="btn btn-outline-secondary" type="button" data-action="copyToClipboard" data-args='["survey-url"]'>
                             <i class="fas fa-copy"></i>
                         </button>
                     </div>
@@ -202,7 +202,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 function copyToClipboard(elementId) {
     const element = document.getElementById(elementId);
     element.select();

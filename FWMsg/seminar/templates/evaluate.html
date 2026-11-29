@@ -21,10 +21,11 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/icon/apple-touch-icon.png"/>
     <meta name="apple-mobile-web-app-title" content="Auswahl-BMW"/>
     <link rel="manifest" href="/icon/site.webmanifest"/>
+    <script src="{% static 'js/actions.js' %}"></script>
 </head>
 <body>
 
-<div id="dark_background" class="dark_background" onclick="background_clicked()"></div>
+<div id="dark_background" class="dark_background" data-action="background_clicked" data-args='[]'></div>
 
 <div class="head-container">
     <div class="tab-container">
@@ -33,7 +34,7 @@
             {% for freiwilliger in freiwillige %}
                 {% with fid=freiwilliger.id %}
 
-                    <button id="{{ fid }}" onclick="onButtonClick(this.id)"
+                    <button id="{{ fid }}" data-action="onButtonClick" data-args='["{{ fid }}"]'
                             {% if fid == freiwillige.0.id %}
                             style="background-color: lightblue"
                             {% endif %}
@@ -50,8 +51,8 @@
             {% with fid=freiwilliger.id %}
                 <img id="img{{ fid }}" class="profil_img" src="{% url 'serve_profil_picture' freiwilliger.user.customuser.get_identifier %}" sizes="100vw"
                      alt="Bild von {{ freiwilliger.user.first_name }}"
-                     onclick="on_img_click(this)"
-                     onerror="this.onerror=null; this.src='../static/img/default_img.png';"
+                     data-action="on_img_click"
+                     data-fallback-src="{% static 'img/default_img.png' %}"
                         {% if not fid == freiwillige.0.id %}
                      style="display: none"
                         {% endif %}
@@ -118,7 +119,7 @@
                                                                            type="checkbox" class="own_checkbox"
                                                                            name="f{{ fid }}q{{ question.id }}r{{ einheit.id }}u{{ user }}"
                                                                            value="{{ i }}"
-                                                                           onchange="deselect_other_checkboxes(this)"
+                                                                           data-action-change="deselect_other_checkboxes"
 
                                                                             {% with frage_beantwortet=bewertet|get_item:fid %}
                                                                                 {% if frage_beantwortet %}
@@ -158,12 +159,12 @@
                                                                       name="comment{{ fid }}r{{ einheit.id }}u{{ user }}c{{ category.id }}n1"
                                                                       id="comment{{ fid }}r{{ einheit.id }}u{{ user }}c{{ category.id }}"
                                                                       maxlength="300"
-                                                                      oninput="onTextChange(this)">{{ comment|get_item:'text'|default:'' }}</textarea>
+                                                                      data-action-input="onTextChange">{{ comment|get_item:'text'|default:'' }}</textarea>
                                                             <br>
                                                             <label>
                                                                 <input type="checkbox" name=""
                                                                        {% if comment|get_item:'name' or not comment %}checked{% endif %}
-                                                                       onchange="onCommentNameChange(this)">
+                                                                       data-action-change="onCommentNameChange">
                                                                 Namen bei Präsentation anzeigen
                                                             </label>
                                                         {% endwith %}
@@ -188,12 +189,12 @@
                                 <textarea name="comment{{ fid }}r{{ einheit.id }}u{{ user }}n1"
                                           id="comment{{ fid }}r{{ einheit.id }}u{{ user }}"
                                           maxlength="600"
-                                          oninput="onTextChange(this)">{{ comment|get_item:'ohne'|get_item:'text'|default:'' }}</textarea>
+                                          data-action-input="onTextChange">{{ comment|get_item:'ohne'|get_item:'text'|default:'' }}</textarea>
                                 <br>
                                 <label>
                                     <input type="checkbox" name=""
                                            {% if comment|get_item:'ohne'|get_item:'name' or not comment|get_item:'ohne' %}checked{% endif %}
-                                           onchange="onCommentNameChange(this)">
+                                           data-action-change="onCommentNameChange">
                                     Namen bei Präsentation anzeigen
                                 </label>
                             {% endwith %}
@@ -207,7 +208,7 @@
 
     <div class="center_div">
         <div style="display:flex; justify-content: center; gap: 5px">
-            <button type="button" class="back_button" onclick="backButtonClicked()">
+            <button type="button" class="back_button" data-action="backButtonClicked" data-args='[]'>
                 Zurück
             </button>
             <button type="submit" class="submit_button">
@@ -216,7 +217,7 @@
 
             <button type="button" class="submit_button"
                     style="background-color: var(--red-color); padding: 2px 10px; display: flex; align-items: center;"
-                    onclick="deleteButtonClicked()">
+                    data-action="deleteButtonClicked" data-args='[]'>
                 <img id="delete" src="{% static 'img/delete.png' %}" alt="Löschen"
                      style="height: 25px;-webkit-filter: invert(100%);filter: invert(100%);">
             </button>
@@ -232,7 +233,7 @@
 </form>
 
 
-<script>
+<script nonce="{{ csp_nonce }}">
 
     let confirmed = false;
     let chosen = {{ freiwillige.0.id }};

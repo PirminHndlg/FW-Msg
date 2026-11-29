@@ -54,7 +54,7 @@
     </button>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 const ProfileControls = {
     elements: {
         modal: null,
@@ -69,8 +69,10 @@ const ProfileControls = {
         // Initialize Bootstrap modal
         this.elements.modal = new bootstrap.Modal(this.elements.modalElement);
 
-        // Add event listeners for edit mode
-        this.elements.editBtn.addEventListener('click', () => this.toggleEditMode());
+        // Add event listeners for edit mode (the button only exists once there are entries)
+        if (this.elements.editBtn) {
+            this.elements.editBtn.addEventListener('click', () => this.toggleEditMode());
+        }
 
         // Form validation
         const form = this.elements.modalElement.querySelector('form');

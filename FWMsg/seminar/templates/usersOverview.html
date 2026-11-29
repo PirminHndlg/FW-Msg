@@ -9,8 +9,12 @@
     <link rel="stylesheet" href="{% static 'css/usersOverview.css' %}"/>
 
     <script src="{% static 'js/user.js' %}"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    {# Allowed in SECURE_CSP (script-src); integrity pins the exact file #}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+            integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU"
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
+    <script src="{% static 'js/actions.js' %}"></script>
 </head>
 <body>
 
@@ -40,9 +44,9 @@
 </div>
 
 
-<button onclick="window.print()">Diese Seite drucken</button>
+<button data-action="print">Diese Seite drucken</button>
 
-<script>
+<script nonce="{{ csp_nonce }}">
     let divs = document.querySelectorAll('.qrcode_container');
     for (let i = 0; i < divs.length; i++) {
         let qrcodeElement = divs[i];

@@ -13,7 +13,7 @@
           {% if task.file %}
             <a href="{% url 'download_aufgabe' task.id %}"
               target="_blank"
-              onclick="window.location.reload(true)"
+              data-action="location.reload"
               class="btn btn-sm btn-outline-primary download-btn"
               data-bs-toggle="tooltip"
               data-bs-placement="top"
@@ -28,7 +28,7 @@
               <i class="bi bi-download"></i>
             </a>
           {% endif %}
-          <button onclick="markTaskAsDone({{ task.id }})"
+          <button data-action="markTaskAsDone" data-args='[{{ task.id }}]'
             class="btn btn-sm btn-outline-primary"
             data-bs-toggle="tooltip"
             data-bs-placement="top"
@@ -44,7 +44,7 @@
             </span>
           {% else %}
             <button id="sendTaskReminder{{ task.id }}"
-              onclick="sendTaskReminder(this, {{ task.id }})"
+              data-action="sendTaskReminder" data-args='[{"$": "this"}, {{ task.id }}]'
               class="btn btn-sm btn-outline-primary"
               data-bs-toggle="tooltip"
               data-bs-placement="top"
@@ -55,7 +55,7 @@
           {% endif %}
         {% endif %}
 
-        <script>
+        <script nonce="{{ csp_nonce }}">
           function markTaskAsDone(id) {
             fetch(`{% url 'mark_task_as_done' %}?id=${id}`, {
               method: 'GET',

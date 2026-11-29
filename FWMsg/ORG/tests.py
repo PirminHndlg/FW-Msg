@@ -469,7 +469,8 @@ class AmpelTests(TestCase):
         self.freiwilliger.save()
         Ampel2.objects.create(org=self.org, user=self.user, status='G', comment='Alles gut')
         identifier = self.custom_user.get_identifier()
-        expected_args = f"'Test User', 'False', 'False', '{identifier}', 'TZ')"
+        # data-args of showAmpelComment (JSON, see actions.js)
+        expected_args = f'"Test User", "False", "False", "{identifier}", "TZ"]'
 
         for url in [reverse('list_ampel'), reverse('org_home')]:
             response = self.client.get(url)

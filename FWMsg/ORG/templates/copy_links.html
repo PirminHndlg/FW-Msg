@@ -40,7 +40,7 @@
                         </div>
                         <div class="d-flex gap-2">
                           <a href="{{ page.url }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-box-arrow-up-right"></i></a>
-                          <button class="btn btn-sm btn-outline-secondary copy-btn" onclick="copyLink(this, '{{ page.url }}')"><i class="bi bi-clipboard"></i></button>
+                          <button class="btn btn-sm btn-outline-secondary copy-btn" data-action="copyLink" data-args='[{"$": "this"}, "{{ page.url|escapejs }}"]'><i class="bi bi-clipboard"></i></button>
                         </div>
                       </div>
                     </div>
@@ -97,7 +97,7 @@
     }
   </style>
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     function copyLink(button, link) {
       const fullUrl = window.location.protocol + '//' + window.location.host + link
     

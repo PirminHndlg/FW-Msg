@@ -40,7 +40,7 @@
           </label>
         </div>
         <div class="col-auto">
-          <select name="status" id="status" class="form-select rounded-pill" onchange="this.form.submit()">
+          <select name="status" id="status" class="form-select rounded-pill" data-submit-on-change>
             <option value="">{% trans 'Alle anzeigen' %}</option>
             {% for value, label in status_choices %}
               <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>

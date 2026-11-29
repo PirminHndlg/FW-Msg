@@ -13,12 +13,12 @@
                 <form method="post" enctype="multipart/form-data" action="{% url 'update_profil_picture' %}" id="profilePictureForm">
                         {% csrf_token %}
                         <input type="file" class="d-none" name="profil_picture" id="profil_picture" accept="image/*" required>
-                        <button type="button" class="btn btn-light btn-sm rounded-circle" onclick="document.getElementById('profil_picture').click()" title="{% trans 'Profilbild bearbeiten' %}">
+                        <button type="button" class="btn btn-light btn-sm rounded-circle" data-click-target="#profil_picture" title="{% trans 'Profilbild bearbeiten' %}">
                             <i class="bi bi-pencil"></i>
                         </button>
                 </form>
             </div>
-            <script>
+            <script nonce="{{ csp_nonce }}">
                 document.getElementById('profil_picture').addEventListener('change', function() {
                     if (this.files && this.files.length > 0) {
                         document.getElementById('profilePictureForm').submit();

@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -94,6 +95,57 @@ else:
     SECURE_SSL_REDIRECT = False
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
+
+# =============================================================================
+# CONTENT SECURITY POLICY
+# =============================================================================
+# Enforced: scripts only from this site, inline <script> blocks only with the
+# nonce ({{ csp_nonce }}); inline event handlers (onclick=...) and javascript:
+# URLs are blocked, templates use data-action & co. (Global/global-static/js/
+# actions.js) instead. Plus directives that do not affect inline code.
+# Report-only: the stricter target policy for all resource types; browsers
+# report what it would block to /csp-report/ (logger "csp").
+# Views may set their own Content-Security-Policy header (e.g. PDFs that are
+# shown in a frame); the middleware then leaves it as it is.
+
+CSP_REPORT_URI = "/csp-report/"
+# The only external script (seminar QR codes), pinned with integrity="..."
+CSP_QRCODE_JS = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+
+SECURE_CSP = {
+    "script-src": [CSP.SELF, CSP.NONCE, CSP_QRCODE_JS],
+    # Service worker (self) and the canvas-confetti worker (blob:)
+    "worker-src": [CSP.SELF, "blob:"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    # Same as X_FRAME_OPTIONS = "DENY"
+    "frame-ancestors": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    # Locally the site runs on http: upgrading would break it.
+    "upgrade-insecure-requests": not DEBUG,
+    "report-uri": CSP_REPORT_URI,
+}
+
+SECURE_CSP_REPORT_ONLY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, CSP_QRCODE_JS],
+    # style="..." attributes and <style> blocks are still used widely.
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    # data: Bootstrap's SVG icons in CSS, blob: image previews,
+    # tile.openstreetmap.org: map tiles (karte.html)
+    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org"],
+    "font-src": [CSP.SELF, "data:"],
+    # 'self' also covers the chat WebSocket on the same host
+    "connect-src": [CSP.SELF],
+    "worker-src": [CSP.SELF, "blob:"],
+    "manifest-src": [CSP.SELF],
+    "frame-src": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "report-uri": CSP_REPORT_URI,
+}
 
 # =============================================================================
 # APPLICATION DEFINITION
@@ -178,6 +230,7 @@ else:
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -205,6 +258,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                # {{ csp_nonce }} for inline <script> blocks
+                "django.template.context_processors.csp",
                 "ORG.views.org_context_processor",
             ],
         },
@@ -439,6 +494,8 @@ if LOG_FILE:
             "kombu": {"handlers": ["file"], "level": "WARNING", "propagate": False},
             "redis": {"handlers": ["file"], "level": "WARNING", "propagate": False},
             "admin_mfa": {"handlers": ["file"], "level": "INFO", "propagate": False},
+            # Content Security Policy violation reports (FWMsg.views.csp_report)
+            "csp": {"handlers": ["file"], "level": "WARNING", "propagate": False},
         },
     }
 
