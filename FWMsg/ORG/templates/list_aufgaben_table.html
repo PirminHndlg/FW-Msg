@@ -41,7 +41,24 @@
     .table thead th:first-child {
       z-index: 3;
     }
-    
+
+    /* Tabelle wird im Hintergrund neu geladen */
+    #dynamicContent.table-refreshing {
+      opacity: 0.6;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+
+    /* Kurzes Aufleuchten geänderter Zellen */
+    @keyframes cell-flash {
+      from { box-shadow: inset 0 0 0 3px var(--bs-primary); }
+      to { box-shadow: inset 0 0 0 3px transparent; }
+    }
+
+    td.cell-flash {
+      animation: cell-flash 1.5s ease-out;
+    }
+
     /* Tooltip System */
     [data-tooltip] {
       position: relative;
@@ -324,11 +341,7 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans 'Abbrechen' %}</button>
-              <form id="deleteTaskForm" method="POST">
-                {% csrf_token %}
-                <input type="hidden" name="delete_file_of_aufgabe" id="deleteTaskId" />
-                <button type="submit" class="btn btn-danger">{% trans 'Löschen' %}</button>
-              </form>
+              <button type="button" class="btn btn-danger" id="deleteTaskConfirmBtn" data-action="confirmDeleteTaskFile" data-args='[]'>{% trans 'Löschen' %}</button>
             </div>
           </div>
         </div>
@@ -402,25 +415,6 @@
     </div>
 
     <script nonce="{{ csp_nonce }}">
-      function showDeleteTaskModal(taskId, taskName, taskFileName, freiwilligerName) {
-        const modal = document.getElementById('deleteTaskModal')
-        const taskNameElement = document.getElementById('deleteTaskName')
-        const taskFileNameElement = document.getElementById('deleteTaskFileName')
-        const freiwilligerElement = document.getElementById('deleteTaskFreiwilliger')
-        const deleteTaskId = document.getElementById('deleteTaskId')
-      
-        // Update modal content
-        taskNameElement.textContent = taskName
-        taskFileNameElement.textContent = taskFileName
-        freiwilligerElement.textContent = freiwilligerName
-      
-        deleteTaskId.value = taskId
-      
-        // Show modal
-        const bsModal = new bootstrap.Modal(modal)
-        bsModal.show()
-      }
-      
       document.addEventListener('DOMContentLoaded', function () {
         // Handle loading state transition
         const loadingState = document.getElementById('loadingState')
@@ -461,7 +455,8 @@
             filterParam = new URLSearchParams(window.location.search).get('f')
           }
           const personClusterParam = '{{current_person_cluster.id|default:None}}';
-          fetch(`{% url 'ajax_load_aufgaben_table_data' %}?f=${filterParam}&person_cluster_filter=${personClusterParam}`, {
+          tableDataUrl = `{% url 'ajax_load_aufgaben_table_data' %}?f=${filterParam}&person_cluster_filter=${personClusterParam}`
+          fetch(tableDataUrl, {
             method: 'GET',
             headers: {
               'X-CSRFToken': getCookie('csrftoken')
@@ -473,6 +468,7 @@
               // Complete progress and render content
               progressManager.complete(() => {
                 renderAjaxContent(data.data)
+                restoreSavedTableViewState()
               })
             } else {
               // Handle error
@@ -733,32 +729,50 @@
         });
     }
 
-    // Delete task file function
-    function deleteTaskFile(aufgabeId) {
-        if (confirm('Are you sure you want to delete this file?')) {
-            fetch("{% url 'ajax_delete_task_file' %}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrftoken,
-                },
-                body: JSON.stringify({
-                    aufgabe_id: aufgabeId
-                })
+    // Datei einer Aufgabe löschen: Bestätigungs-Modal öffnen
+    let deleteTaskFileId = null;
+
+    function showDeleteTaskModal(aufgabeId, aufgabeName, fileName, userName) {
+        deleteTaskFileId = aufgabeId;
+        document.getElementById('deleteTaskName').textContent = aufgabeName;
+        document.getElementById('deleteTaskFileName').textContent = fileName;
+        document.getElementById('deleteTaskFreiwilliger').textContent = userName;
+        document.getElementById('deleteTaskConfirmBtn').disabled = false;
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteTaskModal')).show();
+    }
+
+    function confirmDeleteTaskFile() {
+        if (!deleteTaskFileId) return;
+        const aufgabeId = deleteTaskFileId;
+        const button = document.getElementById('deleteTaskConfirmBtn');
+        button.disabled = true;
+
+        fetch("{% url 'ajax_delete_task_file' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken,
+            },
+            body: JSON.stringify({
+                aufgabe_id: aufgabeId
             })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('An error occurred while deleting the file.');
-            });
-        }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('deleteTaskModal')).hide();
+                refreshTable(`#task-table-row-${aufgabeId}`);
+            } else {
+                button.disabled = false;
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            button.disabled = false;
+            alert('An error occurred while deleting the file.');
+        });
     }
 
     // Replaces the content of el with an icon and a text node (no HTML parsing).
@@ -787,13 +801,6 @@
         })
     }
 
-    // Show delete task modal (if you have a modal for this)
-    function showDeleteTaskModal(aufgabeId, aufgabeName, fileName, userName) {
-        if (confirm(`Delete file "${fileName}" for task "${aufgabeName}" from user "${userName}"?`)) {
-            deleteTaskFile(aufgabeId);
-        }
-    }
-
     // Assign task to specific user
     function assignTask(userId, aufgabeId) {
         fetch("{% url 'ajax_assign_task' %}", {
@@ -810,8 +817,7 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // alert(data.message);
-                location.reload();
+                refreshTable(`tr[data-user-id="${userId}"] td[data-aufgabe-col="${aufgabeId}"]`);
             } else {
                 alert('Error: ' + data.error);
             }
@@ -844,7 +850,7 @@
                         message += '\n\nWarnings:\n' + data.errors.join('\n');
                     }
                     // alert(message);
-                    location.reload();
+                    refreshTable(`td[data-aufgabe-col="${aufgabeId}"]`);
                 } else {
                     alert('Error: ' + data.error);
                 }
@@ -911,7 +917,8 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                location.reload();
+                bootstrap.Modal.getInstance(document.getElementById('resetTaskModal')).hide();
+                refreshTable(`td[data-aufgabe-col="${resetTaskState.aufgabeId}"]`);
             } else {
                 button.disabled = false;
                 alert('Error: ' + data.error);
@@ -952,7 +959,7 @@
                 // Close modal
                 const modal = bootstrap.Modal.getInstance(document.getElementById('taskCountryModal'));
                 modal.hide();
-                location.reload();
+                refreshTable(`td[data-aufgabe-col="${taskId}"]`);
             } else {
                 alert('Error: ' + data.error);
             }
@@ -996,7 +1003,116 @@
       // Re-initialize any JavaScript functionality that might be needed
       initializeTableFunctionality()
     }
-    
+
+    // ========================================
+    // TABELLE AKTUALISIEREN OHNE SEITEN-RELOAD
+    // ========================================
+
+    // URL, mit der die aktuell angezeigten Tabellendaten geladen wurden
+    let tableDataUrl = null;
+
+    const TABLE_VIEW_STATE_KEY = 'aufgabenTableViewState';
+    const TABLE_VIEW_STATE_MAX_AGE_MS = 30 * 60 * 1000;
+
+    /**
+     * Scrollposition und Suchbegriff der Tabelle erfassen
+     */
+    function captureTableViewState() {
+      const container = document.getElementById('table-scroll-container')
+      const searchInput = document.getElementById('userSearch')
+      return {
+        top: container ? container.scrollTop : 0,
+        left: container ? container.scrollLeft : 0,
+        windowY: window.scrollY,
+        search: searchInput ? searchInput.value : '',
+      }
+    }
+
+    function restoreTableViewState(state) {
+      const searchInput = document.getElementById('userSearch')
+      if (searchInput && state.search) {
+        searchInput.value = state.search
+        searchHandler(state.search)
+      }
+      const container = document.getElementById('table-scroll-container')
+      if (container) {
+        container.scrollTop = state.top
+        container.scrollLeft = state.left
+      }
+      window.scrollTo(window.scrollX, state.windowY)
+    }
+
+    /**
+     * Zellen, die zum CSS-Selektor passen, kurz aufleuchten lassen
+     */
+    function flashTableCells(selector) {
+      if (!selector) return
+      document.querySelectorAll(`#dynamicContent ${selector}`).forEach(cell => {
+        cell.classList.remove('cell-flash')
+        void cell.offsetWidth // Animation neu starten
+        cell.classList.add('cell-flash')
+        cell.addEventListener('animationend', () => cell.classList.remove('cell-flash'), { once: true })
+      })
+    }
+
+    /**
+     * Tabellendaten neu laden und neu aufbauen; Scrollposition und Suche bleiben erhalten.
+     * highlightSelector: CSS-Selektor der Zellen, die danach aufleuchten sollen
+     */
+    function refreshTable(highlightSelector) {
+      if (!tableDataUrl) {
+        location.reload()
+        return
+      }
+      const dynamicContent = document.getElementById('dynamicContent')
+      const state = captureTableViewState()
+      dynamicContent.classList.add('table-refreshing')
+
+      fetch(tableDataUrl, {
+        method: 'GET',
+        headers: {
+          'X-CSRFToken': csrftoken
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (!data.success) throw new Error(data.error)
+        renderAjaxContent(data.data)
+        restoreTableViewState(state)
+        flashTableCells(highlightSelector)
+      })
+      .catch(error => {
+        console.error('Error refreshing table:', error)
+        location.reload()
+      })
+      .finally(() => dynamicContent.classList.remove('table-refreshing'))
+    }
+
+    /**
+     * Ansicht vor dem Wechsel auf eine andere Seite (z.B. Bearbeiten) merken,
+     * damit sie beim Zurückkommen wiederhergestellt werden kann
+     */
+    function saveTableViewState(highlightSelector) {
+      const state = captureTableViewState()
+      state.highlight = highlightSelector || null
+      state.savedAt = Date.now()
+      sessionStorage.setItem(TABLE_VIEW_STATE_KEY, JSON.stringify(state))
+    }
+
+    function restoreSavedTableViewState() {
+      const raw = sessionStorage.getItem(TABLE_VIEW_STATE_KEY)
+      if (!raw) return
+      sessionStorage.removeItem(TABLE_VIEW_STATE_KEY)
+      try {
+        const state = JSON.parse(raw)
+        if (Date.now() - state.savedAt > TABLE_VIEW_STATE_MAX_AGE_MS) return
+        restoreTableViewState(state)
+        flashTableCells(state.highlight)
+      } catch (error) {
+        console.error('Error restoring table view:', error)
+      }
+    }
+
     /**
      * Update filter button active states based on current URL
      */

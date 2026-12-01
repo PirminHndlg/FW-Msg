@@ -240,25 +240,19 @@
         })
       })
 
-      // Fixed-height table viewport + Shift+scroll for horizontal scrolling
-      document.addEventListener('DOMContentLoaded', function() {
-        const tableContainers = document.querySelectorAll('.table-scroll-viewport');
-        tableContainers.forEach(container => {
-            handleTableScroll(container);
-        });
-    });
-
-    function handleTableScroll(container) {
-      if (!container) console.error('Container not found:', container); return;
-      container.addEventListener('wheel', function(e) {
+      // Shift+scroll for horizontal scrolling in table viewports.
+      // Delegated on document so tables loaded later via AJAX are covered too.
+      document.addEventListener('wheel', function(e) {
         if (!e.shiftKey) return;
-        const hasHorizontalScroll = container.scrollWidth > container.clientWidth;
-        if (!hasHorizontalScroll) return;
+        // Browser already turned it into horizontal scrolling
+        if (e.deltaX !== 0 || e.deltaY === 0) return;
+        const container = e.target.closest('.table-scroll-viewport');
+        if (!container || container.scrollWidth <= container.clientWidth) return;
 
         e.preventDefault();
-        container.scrollLeft += e.deltaY;
-        }, { passive: false });
-      }
+        // deltaMode 1 = lines (e.g. Firefox mouse wheel)
+        container.scrollLeft += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      }, { passive: false });
     </script>
   </body>
 </html>

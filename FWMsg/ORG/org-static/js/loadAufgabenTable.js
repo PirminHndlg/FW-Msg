@@ -152,7 +152,7 @@ function buildAufgabeHeader(aufgabe, person_cluster) {
                 ),
                 h('ul', { class: 'dropdown-menu z-1020' },
                     h('li', {},
-                        h('a', { href: buildUrlWithNext(window.DJANGO_URLS.editAufgabe, aufgabe.id, window.DJANGO_URLS.listAufgabenTable), class: 'dropdown-item' },
+                        h('a', { href: buildUrlWithNext(window.DJANGO_URLS.editAufgabe, aufgabe.id, window.DJANGO_URLS.listAufgabenTable), class: 'dropdown-item', onClick: () => saveTableViewState(null) },
                             icon('bi-pencil me-2'), ' Bearbeiten'),
                     ),
                     h('li', {},
@@ -260,7 +260,7 @@ function buildTableRow(user, aufgaben, user_aufgaben_assigned, user_aufgaben_eli
 function buildTableCell(user, aufgabe, userAufgabe, today) {
     // If userAufgabe is null, show nothing (not eligible)
     if (userAufgabe === null) {
-        return h('td', { class: 'text-center p-0 rounded-4' },
+        return h('td', { class: 'text-center p-0 rounded-4', 'data-aufgabe-col': aufgabe.id },
             h('div', { class: 'p-0 m-0' },
                 h('a', { 'data-bs-toggle': 'tooltip', 'data-bs-title': 'Aufgabe nicht für diese Benutzergruppe', style: 'cursor: help;' },
                     icon('bi-x-lg text-danger')),
@@ -270,7 +270,7 @@ function buildTableCell(user, aufgabe, userAufgabe, today) {
 
     // If userAufgabe is a number (aufgabe.id), show assign button
     if (typeof userAufgabe === 'number') {
-        return h('td', { class: 'text-center p-0 rounded-4' },
+        return h('td', { class: 'text-center p-0 rounded-4', 'data-aufgabe-col': aufgabe.id },
             h('div', { class: 'p-0 m-0' },
                 h('button', { type: 'button', class: 'btn btn-sm', 'data-tooltip': 'Aufgabe zuweisen', onClick: () => assignTask(String(user.id), String(userAufgabe)) },
                     icon('bi-plus-circle')),
@@ -296,6 +296,7 @@ function buildTableCell(user, aufgabe, userAufgabe, today) {
         id: `task-table-row-${ua.id}`,
         'data-task-id': ua.id,
         'data-aufgabe-id': aufgabe.id,
+        'data-aufgabe-col': aufgabe.id,
         'data-has-file': ua.file ? '1' : '0',
     },
         buildCompletedTemplate(ua, user),
@@ -326,7 +327,11 @@ function buildDownloadButton(ua, extraClass) {
  */
 function buildEditItem(ua) {
     return h('li', {},
-        h('a', { class: 'dropdown-item', href: buildUrlWithNext(window.DJANGO_URLS.editUserAufgaben, ua.id, window.DJANGO_URLS.listAufgabenTable) },
+        h('a', {
+            class: 'dropdown-item',
+            href: buildUrlWithNext(window.DJANGO_URLS.editUserAufgaben, ua.id, window.DJANGO_URLS.listAufgabenTable),
+            onClick: () => saveTableViewState(`#task-table-row-${ua.id}`),
+        },
             icon('bi-pencil me-2'), 'Bearbeiten'),
     );
 }
