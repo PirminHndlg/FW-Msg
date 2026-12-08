@@ -48,6 +48,9 @@ from .views import _chat_message_payload
 # The websocket stack checks the Origin against ALLOWED_HOSTS ("localhost" in
 # the development and CI secrets, see .example-secrets.json).
 WS_ORIGIN_HEADER = (b"origin", b"http://localhost")
+# The default 1s receive timeout is too tight on slow CI runners, where the
+# consumer's DB round-trips (save, mark read, broadcasts) can exceed it.
+WS_TIMEOUT = 10
 
 
 # ---------------------------------------------------------------------------
@@ -1467,7 +1470,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
             )
             connected, _ = await communicator.connect()
             self.assertTrue(connected)
-            msg = await communicator.receive_json_from()
+            msg = await communicator.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(msg["number_of_unread_messages"], 1)
             await communicator.disconnect()
 
@@ -1484,7 +1487,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
             )
             connected, _ = await communicator.connect()
             self.assertTrue(connected)
-            initial = await communicator.receive_json_from()
+            initial = await communicator.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(initial["number_of_unread_messages"], 0)
 
             layer = get_channel_layer()
@@ -1492,7 +1495,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
                 f"chat_user_{self.alice.pk}",
                 {"type": "unread.badge", "number_of_unread_messages": 7},
             )
-            pushed = await communicator.receive_json_from()
+            pushed = await communicator.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(pushed["number_of_unread_messages"], 7)
             await communicator.disconnect()
 
@@ -1552,7 +1555,7 @@ class ChatDirectWebSocketReadReceiptTest(TransactionTestCase):
 
             alice_messages = []
             for _ in range(2):
-                alice_messages.append(await alice_comm.receive_json_from())
+                alice_messages.append(await alice_comm.receive_json_from(timeout=WS_TIMEOUT))
 
             own_msg = next(m for m in alice_messages if m.get("message") == "Hello Bob")
             read_evt = next(m for m in alice_messages if m.get("action") == "read")
@@ -1561,7 +1564,7 @@ class ChatDirectWebSocketReadReceiptTest(TransactionTestCase):
             self.assertEqual(read_evt["id"], own_msg["id"])
             self.assertTrue(read_evt["is_read"])
 
-            bob_msg = await bob_comm.receive_json_from()
+            bob_msg = await bob_comm.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(bob_msg["id"], own_msg["id"])
             self.assertNotIn("is_read", bob_msg)
 
