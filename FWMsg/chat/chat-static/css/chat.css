@@ -421,3 +421,82 @@
 .ampel-reply-preview {
     border-top: 1px solid #e9ecef;
 }
+/* Group members modal */
+#membersModal .min-w-0,
+#addMemberModal .min-w-0 {
+    min-width: 0;
+}
+
+@media (min-width: 576px) {
+    .group-modal {
+        border-radius: 1rem;
+    }
+}
+
+/* Fixed height, so the dialog does not shrink (and the search field
+   does not move) while the result list gets shorter. Fullscreen on phones. */
+@media (min-width: 576px) {
+    #addMemberModal .modal-content {
+        height: min(640px, calc(100vh - 3.5rem));
+    }
+}
+
+.member-search {
+    position: relative;
+}
+
+.member-search .form-control {
+    padding-left: 2.25rem;
+    padding-right: 2.5rem;
+}
+
+.member-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 0.85rem;
+    transform: translateY(-50%);
+    color: var(--bs-secondary-color);
+    pointer-events: none;
+}
+
+.member-search-clear {
+    position: absolute;
+    top: 50%;
+    right: 0.25rem;
+    transform: translateY(-50%);
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bs-secondary-color);
+}
+
+.member-search-clear:hover,
+.member-search-clear:focus-visible {
+    color: var(--bs-body-color);
+}
+
+/* Countdown bar of chat-undo-notice.html, colored by its text-* class */
+.undo-timer {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--bs-secondary-bg);
+    overflow: hidden;
+}
+
+.undo-timer-bar {
+    height: 100%;
+    background: currentColor;
+    transform-origin: left center;
+}
+
+.undo-timer-bar.running {
+    animation: undo-timer linear forwards;
+}
+
+@keyframes undo-timer {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}

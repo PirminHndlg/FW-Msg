@@ -1,0 +1,11 @@
+{% load i18n %}
+{# Short-lived "… / Rückgängig" notice with a countdown bar, driven by undoNotice() in chat-group.html #}
+<div id="{{ notice_id }}" class="small mt-2 d-none" role="status" data-prefix="{{ prefix }}">
+  <div class="d-flex align-items-center justify-content-between gap-2">
+    <span class="undo-notice-text text-{{ variant }} text-truncate"></span>
+    <button type="button" class="btn btn-link btn-sm p-0 fw-semibold flex-shrink-0 undo-notice-btn">
+      <i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Rückgängig" %}
+    </button>
+  </div>
+  <div class="undo-timer mt-1 text-{{ variant }}"><div class="undo-timer-bar"></div></div>
+</div>

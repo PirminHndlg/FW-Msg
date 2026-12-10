@@ -98,46 +98,53 @@
 
 {# ── Members / edit modal ─────────────────────────────────────────────── #}
 <div class="modal fade" id="membersModal" tabindex="-1" aria-labelledby="membersModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable">
-    <div class="modal-content rounded-4">
+  {# Not centered: the top section must not move when the list gets shorter #}
+  <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content group-modal">
 
       <div class="modal-header border-bottom">
-        <h5 class="modal-title fw-semibold" id="membersModalLabel">
+        <h5 class="modal-title fw-semibold d-flex align-items-center min-w-0" id="membersModalLabel">
           <i class="bi bi-people me-2 text-secondary"></i>
-          <span id="modal-group-name">{{ chat.name }}</span>
-          <span class="badge bg-secondary rounded-pill ms-2 fs-6" id="modal-member-count">{{ chat.users.count }}</span>
+          <span id="modal-group-name" class="text-truncate">{{ chat.name }}</span>
+          <span class="badge bg-secondary rounded-pill ms-2 fs-6 flex-shrink-0" id="modal-member-count">{{ chat.users.count }}</span>
         </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Schließen' %}"></button>
       </div>
 
-      <div class="modal-body p-0">
-
-        {# ── Rename (creator only) ──────────────────────────────────────── #}
-        {% if is_creator %}
-        <div class="px-4 py-3 border-bottom">
-          <label class="form-label fw-semibold small text-secondary text-uppercase">
-            <i class="bi bi-pencil me-1"></i>{% trans "Gruppenname" %}
-          </label>
-          <div class="input-group">
-            <input type="text" id="rename-input" class="form-control rounded-start-3" value="{{ chat.name }}">
-            <button class="btn btn-outline-primary rounded-end-3" id="rename-btn" type="button">
-              {% trans "Speichern" %}
-            </button>
-          </div>
-          <div id="rename-feedback" class="small mt-1" style="display:none;"></div>
+      {# Static top section: only the member list below scrolls #}
+      {% if is_creator %}
+      <div class="px-3 px-sm-4 py-3 border-bottom">
+        <label for="rename-input" class="form-label fw-semibold small text-secondary text-uppercase">
+          <i class="bi bi-pencil me-1"></i>{% trans "Gruppenname" %}
+        </label>
+        <div class="input-group">
+          <input type="text" id="rename-input" class="form-control rounded-start-3" value="{{ chat.name }}"
+                 enterkeyhint="done">
+          <button class="btn btn-outline-primary rounded-end-3" id="rename-btn" type="button">
+            {% trans "Speichern" %}
+          </button>
         </div>
-        {% endif %}
+        <div id="rename-feedback" class="small mt-1" style="display:none;"></div>
+        <button type="button" class="btn btn-outline-success rounded-pill w-100 mt-3"
+                data-bs-toggle="modal" data-bs-target="#addMemberModal">
+          <i class="bi bi-person-plus me-1"></i>{% trans "Mitglied hinzufügen" %}
+        </button>
+        {% include "chat-undo-notice.html" with notice_id="remove-member-notice" variant="danger" prefix=_("Entfernt:") %}
+      </div>
+      {% endif %}
+
+      <div class="modal-body p-0">
 
         {# ── Member list ────────────────────────────────────────────────── #}
         <ul class="list-group list-group-flush" id="member-list">
           {% for u in chat.users.all %}
-            <li class="list-group-item px-4 py-3 d-flex align-items-center gap-3"
+            <li class="list-group-item px-3 px-sm-4 py-3 d-flex align-items-center gap-3"
                 id="member-row-{{ u.pk }}" data-user-id="{{ u.pk }}">
                 <img src="{% url 'serve_profil_picture' u.customuser.get_identifier %}"
                      alt="{% trans 'Profilbild' %}" class="avatar-img"
                      style="width:38px;height:38px;object-fit:cover;flex-shrink:0;">
-              <div class="flex-grow-1">
-                <div class="fw-semibold">
+              <div class="flex-grow-1 min-w-0">
+                <div class="fw-semibold text-break">
                   {{ u }}
                   {% if u == request.user %}
                     <span class="badge bg-primary rounded-pill ms-1" style="font-size:.7rem;">{% trans "Du" %}</span>
@@ -152,45 +159,15 @@
               </div>
               {% if is_creator and u != request.user %}
                 <button type="button"
-                        class="btn btn-outline-danger rounded-pill remove-member-btn"
+                        class="btn btn-outline-danger rounded-pill flex-shrink-0 remove-member-btn"
                         data-user-id="{{ u.pk }}"
-                        title="{% trans 'Entfernen' %}">
+                        title="{% trans 'Entfernen' %}" aria-label="{% trans 'Entfernen' %}">
                   <i class="bi bi-person-dash"></i>
                 </button>
               {% endif %}
             </li>
           {% endfor %}
         </ul>
-
-        {# ── Add member (creator only) ───────────────────────────────────── #}
-        {% if is_creator and non_members %}
-        <div class="px-4 py-3 border-top">
-          <label class="form-label fw-semibold small text-secondary text-uppercase mb-2">
-            <i class="bi bi-person-plus me-1"></i>{% trans "Mitglied hinzufügen" %}
-          </label>
-          <input type="text" id="add-member-search" class="form-control form-control-sm mb-2 rounded-3"
-                 placeholder="{% trans 'Name suchen…' %}" autocomplete="off">
-          <ul class="list-group list-group-flush" id="add-member-list" style="max-height:180px;overflow-y:auto;">
-            {% for u in non_members %}
-              <li class="list-group-item list-group-item-action px-3 py-2 d-flex align-items-center gap-2 add-candidate"
-                  data-user-id="{{ u.pk }}"
-                  data-name="{{ u.get_full_name|default:u.username|lower }}"
-                  data-display="{{ u }}">
-                <img src="{% url 'serve_profil_picture' u.customuser.get_identifier %}"
-                     alt="" class="rounded-circle" style="width:28px;height:28px;object-fit:cover;">
-                <span class="flex-grow-1 small">{{ u }}</span>
-                {% if u.customuser.person_cluster %}
-                    <small class="text-muted">{{ u.customuser.person_cluster.name }}</small>
-                {% endif %}
-                <button type="button" class="btn btn-outline-success rounded-pill add-member-btn"
-                        data-user-id="{{ u.pk }}">
-                  <i class="bi bi-plus-lg"></i>
-                </button>
-              </li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% endif %}
 
       </div>{# /modal-body #}
 
@@ -220,6 +197,77 @@
     </div>
   </div>
 </div>
+
+{# ── Add member modal (creator only) ──────────────────────────────────── #}
+{% if is_creator %}
+<div class="modal fade" id="addMemberModal" tabindex="-1" aria-labelledby="addMemberModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered modal-fullscreen-sm-down">
+    <div class="modal-content group-modal">
+
+      <div class="modal-header border-bottom">
+        <button type="button" class="btn btn-link text-body p-0 me-2"
+                data-bs-toggle="modal" data-bs-target="#membersModal"
+                aria-label="{% trans 'Zurück' %}" title="{% trans 'Zurück' %}">
+          <i class="bi bi-arrow-left fs-5"></i>
+        </button>
+        <h5 class="modal-title fw-semibold" id="addMemberModalLabel">{% trans "Mitglied hinzufügen" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Schließen' %}"></button>
+      </div>
+
+      {# Search stays outside the scrolling body, so it never moves #}
+      <div class="px-3 px-sm-4 py-3 border-bottom">
+        <div class="member-search">
+          <i class="bi bi-search member-search-icon"></i>
+          <input type="text" id="add-member-search" class="form-control rounded-3"
+                 placeholder="{% trans 'Name suchen…' %}" autocomplete="off" enterkeyhint="search"
+                 aria-label="{% trans 'Name suchen…' %}">
+          <button type="button" id="add-member-search-clear" class="btn btn-link member-search-clear d-none"
+                  aria-label="{% trans 'Suche löschen' %}" title="{% trans 'Suche löschen' %}">
+            <i class="bi bi-x-circle-fill"></i>
+          </button>
+        </div>
+        {% include "chat-undo-notice.html" with notice_id="add-member-notice" variant="success" prefix=_("Hinzugefügt:") %}
+      </div>
+
+      <div class="modal-body p-0">
+        <ul class="list-group list-group-flush" id="add-member-list">
+          {% for u in non_members %}
+            <li class="list-group-item list-group-item-action px-3 px-sm-4 py-2 d-flex align-items-center gap-3 add-candidate"
+                data-user-id="{{ u.pk }}"
+                data-name="{{ u.get_full_name|default:u.username|lower }}"
+                data-display="{{ u }}">
+              <img src="{% url 'serve_profil_picture' u.customuser.get_identifier %}"
+                   alt="" class="rounded-circle flex-shrink-0" style="width:36px;height:36px;object-fit:cover;">
+              <div class="flex-grow-1 min-w-0 lh-sm">
+                <div class="text-truncate">{{ u }}</div>
+                {% if u.customuser.person_cluster %}
+                  <small class="text-muted text-truncate d-block">{{ u.customuser.person_cluster.name }}</small>
+                {% endif %}
+              </div>
+              <button type="button" class="btn btn-outline-success rounded-pill flex-shrink-0 add-member-btn"
+                      data-user-id="{{ u.pk }}"
+                      title="{% trans 'Hinzufügen' %}" aria-label="{% trans 'Hinzufügen' %}">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+        <div id="add-member-empty" class="text-muted small text-center py-4 px-3 d-none"
+             data-no-match="{% trans 'Keine Treffer.' %}"
+             data-all-added="{% trans 'Alle möglichen Personen sind bereits Mitglied.' %}"></div>
+      </div>
+
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-secondary rounded-pill"
+                data-bs-toggle="modal" data-bs-target="#membersModal">
+          {% trans "Fertig" %}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <script nonce="{{ csp_nonce }}">
 (function () {
@@ -258,97 +306,252 @@
         setTimeout(() => { fb.style.display = 'none'; }, 2500);
       });
     });
+    document.getElementById('rename-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); renameBtn.click(); }
+    });
   }
+
+  // ── Undo notice (chat-undo-notice.html) ──────────────────────────────
+  // Long enough to notice a wrong tap and undo it
+  const UNDO_MS = 6000;
+
+  function undoNotice(el) {
+    if (!el) return null;
+    const text = el.querySelector('.undo-notice-text');
+    const btn = el.querySelector('.undo-notice-btn');
+    const bar = el.querySelector('.undo-timer-bar');
+    let timer, onUndo;
+
+    function hide() {
+      clearTimeout(timer);
+      el.classList.add('d-none');
+    }
+
+    // undoFn returns a promise resolving to true on success
+    function show(name, undoFn) {
+      text.textContent = el.dataset.prefix + ' ' + name;
+      onUndo = undoFn;
+      btn.disabled = false;
+      el.classList.remove('d-none');
+      clearTimeout(timer);
+      timer = setTimeout(hide, UNDO_MS);
+      // Restart the countdown bar: reading offsetWidth forces a reflow in between
+      bar.classList.remove('running');
+      void bar.offsetWidth;
+      bar.style.animationDuration = UNDO_MS + 'ms';
+      bar.style.animationPlayState = '';
+      bar.classList.add('running');
+    }
+
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      clearTimeout(timer);
+      bar.style.animationPlayState = 'paused';
+      onUndo()
+        .then(ok => { if (ok) hide(); else btn.disabled = false; })
+        .catch(() => { btn.disabled = false; });
+    });
+
+    return { show, hide };
+  }
+
+  const removeNotice = undoNotice(document.getElementById('remove-member-notice'));
+  const addNotice = undoNotice(document.getElementById('add-member-notice'));
 
   // ── Remove member ────────────────────────────────────────────────────
   function attachRemoveBtn(btn) {
     btn.addEventListener('click', () => {
       const userId = btn.dataset.userId;
-      const memberRow = document.getElementById('member-row-' + userId);
-      // Capture name before the row is removed
-      const displayName = memberRow?.querySelector('.fw-semibold')?.childNodes[0]?.textContent?.trim() || userId;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      removeMember(userId).then(removed => {
+        btn.disabled = false;
+        if (!removed) return;
+        removeNotice.show(removed.name, () => addMember(userId, removed).then(Boolean));
+      }).catch(() => { btn.disabled = false; });
+    });
+  }
 
-      apiPost({ action: 'remove_member', user_id: userId }).then(data => {
-        if (!data.ok) return;
-        memberRow?.remove();
-        updateCount(-1);
+  // Resolves to { row, next, name } (to restore the row on undo) or null.
+  function removeMember(userId) {
+    const memberRow = document.getElementById('member-row-' + userId);
+    // Capture name before the row is removed
+    const displayName = memberRow?.querySelector('.fw-semibold')?.childNodes[0]?.textContent?.trim() || userId;
 
-        const addList = document.getElementById('add-member-list');
-        if (!addList) return;
+    return apiPost({ action: 'remove_member', user_id: userId }).then(data => {
+      if (!data.ok) return null;
+      const next = memberRow?.nextElementSibling || null;
+      memberRow?.remove();
+      updateCount(-1);
 
+      const addList = document.getElementById('add-member-list');
+      if (addList) {
         // Re-show existing candidate row if present, otherwise create one
         let cand = addList.querySelector(`.add-candidate[data-user-id="${data.user_id}"]`);
         if (cand) {
           delete cand.dataset.added;
-          cand.style.display = '';
         } else {
           cand = document.createElement('li');
-          cand.className = 'list-group-item list-group-item-action px-3 py-2 d-flex align-items-center gap-2 add-candidate';
+          cand.className = 'list-group-item list-group-item-action px-3 px-sm-4 py-2 d-flex align-items-center gap-3 add-candidate';
           cand.dataset.userId  = data.user_id;
           cand.dataset.name    = displayName.toLowerCase();
           cand.dataset.display = displayName;
-          const initial = createEl('div', 'rounded-circle bg-secondary bg-opacity-10 text-secondary d-flex align-items-center justify-content-center fw-semibold', displayName.slice(0, 1).toUpperCase());
-          initial.style.cssText = 'width:28px;height:28px;font-size:.75rem;';
-          const addBtn = createEl('button', 'btn btn-outline-success rounded-pill add-member-btn');
+          const initial = createEl('div', 'rounded-circle bg-secondary bg-opacity-10 text-secondary d-flex align-items-center justify-content-center fw-semibold flex-shrink-0', displayName.slice(0, 1).toUpperCase());
+          initial.style.cssText = 'width:36px;height:36px;font-size:.85rem;';
+          const nameWrap = createEl('div', 'flex-grow-1 min-w-0 lh-sm');
+          nameWrap.append(createEl('div', 'text-truncate', displayName));
+          const addBtn = createEl('button', 'btn btn-outline-success rounded-pill flex-shrink-0 add-member-btn');
           addBtn.type = 'button';
           addBtn.dataset.userId = data.user_id;
+          addBtn.title = "{% trans 'Hinzufügen' %}";
+          addBtn.setAttribute('aria-label', addBtn.title);
           addBtn.append(createEl('i', 'bi bi-plus-lg'));
-          cand.append(initial, createEl('span', 'flex-grow-1 small', displayName), addBtn);
+          cand.append(initial, nameWrap, addBtn);
           addList.appendChild(cand);
           attachAddBtn(addBtn);
         }
-      });
+        applyAddFilter();
+      }
+      return { row: memberRow, next, name: displayName };
     });
   }
   document.querySelectorAll('.remove-member-btn').forEach(attachRemoveBtn);
 
-  // ── Add member search ────────────────────────────────────────────────
-  const addSearch = document.getElementById('add-member-search');
-  if (addSearch) {
-    addSearch.addEventListener('input', () => {
-      const q = addSearch.value.toLowerCase();
-      document.querySelectorAll('.add-candidate').forEach(li => {
-        if (li.dataset.added) return;   // already added to the group – stay hidden
-        li.style.display = (!q || li.dataset.name.includes(q)) ? '' : 'none';
-      });
+  // ── Add member ───────────────────────────────────────────────────────
+  const serveProfilPictureUrl = '{% url "serve_profil_picture" "0" %}';
+
+  function attachAddBtn(btn) {
+    btn.addEventListener('click', () => {
+      const userId = btn.dataset.userId;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      addMember(userId).then(data => {
+        btn.disabled = false;
+        if (!data) return;
+        clearAddSearch(true);
+        addNotice.show(data.name, () => removeMember(userId).then(Boolean));
+      }).catch(() => { btn.disabled = false; });
     });
   }
 
-  // ── Add member buttons ───────────────────────────────────────────────
-  function attachAddBtn(btn) {
-    let serve_profil_picture_url = '{% url "serve_profil_picture" "0" %}';
-    btn.addEventListener('click', () => {
-      const userId = btn.dataset.userId;
-      const row = btn.closest('.add-candidate');
-      apiPost({ action: 'add_member', user_id: userId }).then(data => {
-        if (!data.ok) return;
-        row.dataset.added = '1';
-        row.style.display = 'none';
-        const li = document.createElement('li');
-        li.id = 'member-row-' + data.user_id;
-        li.dataset.userId = data.user_id;
-        li.className = 'list-group-item px-4 py-3 d-flex align-items-center gap-3';
-        const img = createEl('img', 'avatar-img');
-        img.src = serve_profil_picture_url.replace('0', data.user_identifier);
-        img.alt = "{% trans 'Profilbild' %}";
-        img.style.cssText = 'width:38px;height:38px;object-fit:cover;flex-shrink:0;';
-        const nameWrap = createEl('div', 'flex-grow-1');
-        nameWrap.append(createEl('div', 'fw-semibold', data.name));
-        const removeBtn = createEl('button', 'btn btn-outline-danger rounded-pill remove-member-btn');
-        removeBtn.type = 'button';
-        removeBtn.dataset.userId = data.user_id;
-        removeBtn.title = 'Entfernen';
-        removeBtn.append(createEl('i', 'bi bi-person-dash'));
-        li.append(img, nameWrap, removeBtn);
-        document.getElementById('member-list').appendChild(li);
-        attachRemoveBtn(removeBtn);
-        updateCount(+1);
-      });
+  // `restore` comes from removeMember(): puts the original row back at its old place.
+  // Resolves to the server response or null.
+  function addMember(userId, restore) {
+    return apiPost({ action: 'add_member', user_id: userId }).then(data => {
+      if (!data.ok) return null;
+      const cand = document.querySelector(`.add-candidate[data-user-id="${data.user_id}"]`);
+      if (cand) cand.dataset.added = '1';
+      applyAddFilter();
+
+      const memberList = document.getElementById('member-list');
+      if (restore?.row) {
+        const next = restore.next?.isConnected ? restore.next : null;
+        memberList.insertBefore(restore.row, next);
+      } else {
+        memberList.appendChild(buildMemberRow(data));
+      }
+      updateCount(+1);
+      return data;
     });
+  }
+
+  function buildMemberRow(data) {
+    const li = document.createElement('li');
+    li.id = 'member-row-' + data.user_id;
+    li.dataset.userId = data.user_id;
+    li.className = 'list-group-item px-3 px-sm-4 py-3 d-flex align-items-center gap-3';
+    const img = createEl('img', 'avatar-img');
+    img.src = serveProfilPictureUrl.replace('0', data.user_identifier);
+    img.alt = "{% trans 'Profilbild' %}";
+    img.style.cssText = 'width:38px;height:38px;object-fit:cover;flex-shrink:0;';
+    const nameWrap = createEl('div', 'flex-grow-1 min-w-0');
+    nameWrap.append(createEl('div', 'fw-semibold text-break', data.name));
+    const removeBtn = createEl('button', 'btn btn-outline-danger rounded-pill flex-shrink-0 remove-member-btn');
+    removeBtn.type = 'button';
+    removeBtn.dataset.userId = data.user_id;
+    removeBtn.title = "{% trans 'Entfernen' %}";
+    removeBtn.setAttribute('aria-label', removeBtn.title);
+    removeBtn.append(createEl('i', 'bi bi-person-dash'));
+    li.append(img, nameWrap, removeBtn);
+    attachRemoveBtn(removeBtn);
+    return li;
   }
   document.querySelectorAll('.add-member-btn').forEach(attachAddBtn);
 
+  // ── Add member search ────────────────────────────────────────────────
+  const addSearch = document.getElementById('add-member-search');
+  const addSearchClear = document.getElementById('add-member-search-clear');
+  const addEmpty = document.getElementById('add-member-empty');
+
+  // Rows use d-flex (display:flex !important), so they are hidden with d-none
+  // instead of an inline display:none.
+  function applyAddFilter() {
+    if (!addSearch) return;
+    const q = addSearch.value.trim().toLowerCase();
+    let visible = 0;
+    let candidates = 0;
+    document.querySelectorAll('.add-candidate').forEach(li => {
+      const added = !!li.dataset.added;
+      const show = !added && (!q || li.dataset.name.includes(q));
+      li.classList.toggle('d-none', !show);
+      if (!added) candidates++;
+      if (show) visible++;
+    });
+    addSearchClear.classList.toggle('d-none', !addSearch.value);
+    addEmpty.textContent = candidates ? addEmpty.dataset.noMatch : addEmpty.dataset.allAdded;
+    addEmpty.classList.toggle('d-none', visible > 0);
+    addSearch.disabled = !candidates && !q;
+  }
+
+  function clearAddSearch(focus) {
+    addSearch.value = '';
+    applyAddFilter();
+    // Only refocus with a mouse/trackpad: on touch devices it would pop up the keyboard
+    if (focus && window.matchMedia('(pointer: fine)').matches) addSearch.focus();
+  }
+
+  if (addSearch) {
+    addSearch.addEventListener('input', applyAddFilter);
+    addSearch.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && addSearch.value) {
+        e.stopPropagation();   // clear the search instead of closing the modal
+        clearAddSearch(true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        addSearch.blur();      // closes the keyboard on mobile
+      }
+    });
+    addSearchClear.addEventListener('click', () => clearAddSearch(true));
+    const addModal = document.getElementById('addMemberModal');
+    addModal.addEventListener('shown.bs.modal', () => {
+      if (window.matchMedia('(pointer: fine)').matches) addSearch.focus();
+    });
+    addModal.addEventListener('hidden.bs.modal', () => {
+      clearAddSearch(false);
+      addNotice.hide();
+    });
+    document.getElementById('membersModal').addEventListener('hidden.bs.modal', () => removeNotice.hide());
+    applyAddFilter();
+  }
+
+  // ── Reload after member changes ─────────────────────────────────────
+  // The page header (member count etc.) is rendered server-side, so reload once
+  // the user is done. Switching between the two modals must not count as done:
+  // the next modal fires show.bs.modal before the previous one is hidden.
+  let membersChanged = false;
+  let openGroupModals = 0;
+  ['membersModal', 'addMemberModal'].forEach(id => {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.addEventListener('show.bs.modal', () => { openGroupModals++; });
+    modal.addEventListener('hidden.bs.modal', () => {
+      openGroupModals = Math.max(0, openGroupModals - 1);
+      if (membersChanged && openGroupModals === 0) window.location.reload();
+    });
+  });
+
   function updateCount(delta) {
+    membersChanged = true;
     const el = document.getElementById('modal-member-count');
     if (el) el.textContent = parseInt(el.textContent, 10) + delta;
   }
