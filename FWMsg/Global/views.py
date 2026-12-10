@@ -23,11 +23,12 @@ import io
 import json
 import mimetypes
 import os
+from stat import S_ISREG
 import zipfile
 import hashlib
 import logging
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
+from django.core.exceptions import SuspiciousFileOperation, ValidationError
 from django.core.validators import URLValidator
 from django.utils.html import strip_tags
 import re
@@ -38,6 +39,7 @@ from django.apps import apps
 # Django imports
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q, Max, F, Min
 from django.contrib.auth.models import User
 from django.contrib.auth import login
@@ -69,7 +71,7 @@ from Global.tasks import send_image_uploaded_email_task
 from TEAM.models import Team
 from django.core.mail import send_mail
 
-from django.core.files.base import ContentFile
+from django.core.files.base import ContentFile, File
 from django.core import signing
 from icalendar import Calendar, Event
 from django.utils import timezone
@@ -98,6 +100,8 @@ from .models import (
     PersonCluster,
     Notfallkontakt2,
     DokumentColor2,
+    dokument_storage_dir,
+    upload_to_folder,
     Post2,
     PostSurveyAnswer,
     PushSubscription,
@@ -997,6 +1001,9 @@ def dokumente(request, ordner_id=None):
         'colors': colors,
         'current_person_cluster': current_person_cluster,
     }
+    if request.user.role == 'O':
+        # Targets for moving/copying documents, independent of the group filter
+        context['alle_ordner'] = Ordner2.objects.filter(org=request.user.org).select_related('color').order_by('color', 'ordner_name')
 
     context = check_organization_context(request, context)
 
@@ -1210,6 +1217,208 @@ def remove_ordner(request):
             pass
 
     return redirect('dokumente')
+
+class UnsafeDokumentPath(Exception):
+    """A document file lies outside the document directory of its organisation."""
+
+
+def _is_within(path, root):
+    return os.path.commonpath([path, root]) == root
+
+
+def _resolve_dokument_file(storage, name, org):
+    """Real path of the stored file name, or None if it does not exist.
+
+    Raises UnsafeDokumentPath unless name is a regular file inside the
+    document directory of org (no traversal, no symlinks pointing elsewhere,
+    no files of other organisations or other media).
+    """
+    try:
+        path = storage.path(name)  # safe_join: nothing outside MEDIA_ROOT
+        root = storage.path(dokument_storage_dir(org))
+    except SuspiciousFileOperation as e:
+        raise UnsafeDokumentPath(name) from e
+
+    if not _is_within(os.path.abspath(path), os.path.abspath(root)):
+        raise UnsafeDokumentPath(name)
+    if not os.path.lexists(path):
+        return None
+
+    real_path = os.path.realpath(path)
+    if (
+        os.path.islink(path)
+        or not _is_within(real_path, os.path.realpath(root))
+        or not os.path.isfile(real_path)
+    ):
+        raise UnsafeDokumentPath(name)
+    return real_path
+
+
+def _store_dokument_file(dokument, source_path):
+    """Copies the file at source_path (checked by _resolve_dokument_file) into
+    the folder of dokument and returns its new storage name."""
+    storage = dokument.dokument.storage
+    root = os.path.realpath(storage.path(dokument_storage_dir(dokument.org)))
+    target_name = upload_to_folder(dokument, os.path.basename(source_path))
+
+    # The target folder must not be redirected out of the document directory
+    target_dir = storage.path(os.path.dirname(target_name))
+    if os.path.lexists(target_dir) and not _is_within(os.path.realpath(target_dir), root):
+        raise UnsafeDokumentPath(target_name)
+
+    # O_NOFOLLOW: the checked file can not be swapped for a symlink in between
+    fd = os.open(source_path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+    with os.fdopen(fd, 'rb') as source:
+        if not S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise UnsafeDokumentPath(source_path)
+        new_name = storage.save(target_name, File(source), max_length=dokument.dokument.field.max_length)
+
+    if not _is_within(os.path.realpath(storage.path(new_name)), root):
+        storage.delete(new_name)
+        raise UnsafeDokumentPath(new_name)
+    return new_name
+
+
+def _move_dokument(dokument, ordner):
+    """Moves dokument into ordner, including its file on disk."""
+    storage = dokument.dokument.storage
+    old_name = dokument.dokument.name if dokument.dokument else None
+    old_preview = dokument.preview_image.name if dokument.preview_image else None
+    source_path = _resolve_dokument_file(storage, old_name, dokument.org) if old_name else None
+    dokument.ordner = ordner
+
+    if not source_path:
+        dokument.save()
+        return
+
+    new_name = _store_dokument_file(dokument, source_path)
+    dokument.dokument.name = new_name
+    # The preview name depends on the file name; it is recreated on save.
+    dokument.preview_image = None
+    try:
+        dokument.save()
+    except Exception:
+        storage.delete(new_name)
+        raise
+
+    # Remove the old files only once the database points to the new one
+    storage.delete(old_name)
+    if old_preview:
+        try:
+            if _resolve_dokument_file(storage, old_preview, dokument.org):
+                storage.delete(old_preview)
+        except UnsafeDokumentPath:
+            logging.getLogger('security').warning(
+                'Vorschaubild außerhalb des Dokumentordners nicht gelöscht: dokument=%s', dokument.id
+            )
+
+
+def _copy_dokument(dokument, ordner):
+    """Creates a copy of dokument in ordner with its own copy of the file."""
+    darf_bearbeiten = list(dokument.darf_bearbeiten.all())
+    source_name = dokument.dokument.name if dokument.dokument else None
+    source_path = _resolve_dokument_file(dokument.dokument.storage, source_name, dokument.org) if source_name else None
+
+    copy = Dokument2(
+        org=dokument.org,
+        ordner=ordner,
+        link=dokument.link,
+        titel=dokument.titel,
+        beschreibung=dokument.beschreibung,
+    )
+    if source_path:
+        copy.dokument.name = _store_dokument_file(copy, source_path)
+    try:
+        with transaction.atomic():
+            copy.save()
+            copy.darf_bearbeiten.set(darf_bearbeiten)
+            copy.update_identifier()
+    except Exception:
+        if copy.dokument:
+            copy.dokument.storage.delete(copy.dokument.name)
+        raise
+    return copy
+
+
+@login_required
+@required_person_cluster('dokumente')
+@required_role('O')
+@require_POST
+def bulk_dokumente(request):
+    """Deletes, moves or copies several documents of one folder at once."""
+    action = request.POST.get('action')
+    dokument_ids = request.POST.getlist('dokument_ids')
+    source_ordner_id = request.POST.get('source_ordner_id')
+    redirect_ordner_id = source_ordner_id if str(source_ordner_id or '').isdigit() else None
+
+    def back():
+        if redirect_ordner_id:
+            return redirect('dokumente', ordner_id=redirect_ordner_id)
+        return redirect('dokumente')
+
+    if action not in ('delete', 'move', 'copy'):
+        messages.error(request, 'Unbekannte Aktion.')
+        return back()
+
+    if not dokument_ids or any(not dokument_id.isdigit() for dokument_id in dokument_ids):
+        messages.error(request, 'Keine Dokumente ausgewählt.')
+        return back()
+
+    dokumente = list(Dokument2.objects.filter(org=request.user.org, id__in=dokument_ids))
+    if not dokumente:
+        messages.error(request, 'Keine Dokumente gefunden.')
+        return back()
+
+    if action == 'delete':
+        deleted = 0
+        for dokument in dokumente:
+            try:
+                with transaction.atomic():
+                    dokument.delete()
+                deleted += 1
+            except Exception:
+                logging.getLogger(__name__).exception('Error in bulk_dokumente: dokument=%s', dokument.id)
+        if deleted:
+            messages.success(request, f'{deleted} Dokument(e) gelöscht.')
+        if deleted < len(dokumente):
+            messages.error(request, f'{len(dokumente) - deleted} Dokument(e) konnten nicht gelöscht werden.')
+        return back()
+
+    try:
+        ziel_ordner = Ordner2.objects.get(id=request.POST.get('ziel_ordner_id'), org=request.user.org)
+    except (Ordner2.DoesNotExist, ValueError):
+        messages.error(request, 'Zielordner nicht gefunden.')
+        return back()
+
+    count = 0
+    failed = 0
+    for dokument in dokumente:
+        if action == 'move' and dokument.ordner_id == ziel_ordner.id:
+            continue
+        try:
+            if action == 'move':
+                _move_dokument(dokument, ziel_ordner)
+            else:
+                _copy_dokument(dokument, ziel_ordner)
+            count += 1
+        except UnsafeDokumentPath:
+            failed += 1
+            logging.getLogger('security').warning(
+                'bulk_dokumente: unsicherer Dateipfad abgelehnt: dokument=%s user=%s', dokument.id, request.user.id
+            )
+        except Exception:
+            failed += 1
+            logging.getLogger(__name__).exception('Error in bulk_dokumente: dokument=%s', dokument.id)
+
+    if failed:
+        # No details: error texts may contain server paths
+        messages.error(request, f'{failed} Dokument(e) konnten nicht verarbeitet werden.')
+
+    if action == 'move':
+        messages.success(request, f'{count} Dokument(e) nach "{ziel_ordner}" verschoben.')
+    else:
+        messages.success(request, f'{count} Dokument(e) nach "{ziel_ordner}" kopiert.')
+    return redirect('dokumente', ordner_id=ziel_ordner.id)
 
 @login_required
 @required_role('O')

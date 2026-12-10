@@ -273,3 +273,112 @@ function showImgLarge(img) {
         }
     });
 }
+// ── Multi-select: delete, move or copy several documents of a folder ──
+
+function getFolderCollapse(ordner_id) {
+    return document.getElementById('collapse' + ordner_id);
+}
+
+function getSelectedDokumentCheckboxes(ordner_id) {
+    return getFolderCollapse(ordner_id).querySelectorAll('.dokument-select:checked');
+}
+
+function toggleSelectMode(ordner_id) {
+    const collapse = getFolderCollapse(ordner_id);
+    const active = collapse.classList.toggle('select-mode');
+    if (!active) {
+        collapse.querySelectorAll('.dokument-select').forEach(checkbox => { checkbox.checked = false; });
+    }
+    updateBulkSelection(ordner_id);
+}
+
+function updateBulkSelection(ordner_id) {
+    const collapse = getFolderCollapse(ordner_id);
+    const checkboxes = collapse.querySelectorAll('.dokument-select');
+    const selected = getSelectedDokumentCheckboxes(ordner_id).length;
+
+    checkboxes.forEach(checkbox => {
+        checkbox.closest('[data-dokument-card]').classList.toggle('selected', checkbox.checked);
+    });
+
+    document.getElementById('bulkCount' + ordner_id).textContent = selected;
+    const selectAll = document.getElementById('bulkSelectAll' + ordner_id);
+    selectAll.checked = selected > 0 && selected === checkboxes.length;
+    selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
+
+    collapse.querySelectorAll('[data-bulk-requires-selection]').forEach(button => {
+        button.disabled = selected === 0;
+    });
+}
+
+function selectAllDokumente(ordner_id, selectAll) {
+    getFolderCollapse(ordner_id).querySelectorAll('.dokument-select').forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+    updateBulkSelection(ordner_id);
+}
+
+// Fills the hidden inputs and the list of titles of a bulk modal
+function prepareBulkModal(modalId, ordner_id) {
+    const modalElement = document.getElementById(modalId);
+    const form = modalElement.querySelector('form[data-bulk-form]');
+    const list = modalElement.querySelector('[data-bulk-list]');
+
+    form.querySelectorAll('input[name="dokument_ids"]').forEach(input => input.remove());
+    form.querySelector('input[name="source_ordner_id"]').value = ordner_id;
+    list.replaceChildren();
+
+    getSelectedDokumentCheckboxes(ordner_id).forEach(checkbox => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'dokument_ids';
+        input.value = checkbox.value;
+        form.appendChild(input);
+
+        const data = checkbox.closest('[data-dokument-card]').dataset;
+        const item = document.createElement('li');
+        item.textContent = data.titel || data.dokument || data.link;
+        list.appendChild(item);
+    });
+
+    return bootstrap.Modal.getOrCreateInstance(modalElement);
+}
+
+function bulkDelete(ordner_id) {
+    prepareBulkModal('bulkDeleteModal', ordner_id).show();
+}
+
+function bulkMoveCopy(ordner_id) {
+    const modal = prepareBulkModal('bulkMoveCopyModal', ordner_id);
+
+    // The current folder is no target
+    document.querySelectorAll('#bulkMoveCopyModal [data-bulk-target]').forEach(item => {
+        const isSource = item.dataset.bulkTarget === String(ordner_id);
+        const radio = item.querySelector('input');
+        item.classList.toggle('d-none', isSource);
+        radio.disabled = isSource;
+        if (isSource) radio.checked = false;
+    });
+
+    modal.show();
+}
+
+// In select mode a click on a card toggles its selection instead of opening the document
+document.addEventListener('click', function (event) {
+    const card = event.target.closest('.select-mode [data-dokument-card]');
+    if (!card) return;
+
+    const checkbox = card.querySelector('.dokument-select');
+    if (event.target === checkbox) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    checkbox.checked = !checkbox.checked;
+    updateBulkSelection(card.dataset.folder_id);
+}, true);
+
+// Hide the tooltip of a dropdown wrapper (e.g. "Link zum Ordner kopieren") so it does not cover the opened menu
+document.addEventListener('show.bs.dropdown', function (event) {
+    const wrapper = event.target.closest('[data-bs-toggle="tooltip"]');
+    if (wrapper) bootstrap.Tooltip.getInstance(wrapper)?.hide();
+});

@@ -5,6 +5,14 @@
 
 {% block head %}
   <link rel="stylesheet" href="{% static 'css/link-card.css' %}">
+  <style>
+    .bulk-bar, .dokument-select { display: none; }
+    .select-mode .bulk-bar { display: flex; position: sticky; top: .5rem; z-index: 5; }
+    .select-mode .dokument-select { display: block; z-index: 3; width: 1.4em; height: 1.4em; }
+    .select-mode .dokument-card-footer { display: none; }
+    .select-mode [data-dokument-card] .card { cursor: pointer; user-select: none; }
+    [data-dokument-card].selected .card { outline: 3px solid var(--bs-primary); outline-offset: -1px; }
+  </style>
   <script src="{% static 'js/dokumente.js' %}"></script>
   <script nonce="{{ csp_nonce }}">
     let is_org = {% if user.role == 'O' %}true{% else %}false{% endif %}
@@ -189,4 +197,7 @@
 
   {% include 'components/document_modal.html' %}
   {% include 'components/folder_modal.html' %}
+  {% if user.role == 'O' %}
+    {% include 'components/bulk_dokumente_modal.html' %}
+  {% endif %}
 {% endblock %}

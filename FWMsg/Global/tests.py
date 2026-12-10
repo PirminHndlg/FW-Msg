@@ -3007,3 +3007,240 @@ class PostAttachmentValidationTests(TestCase):
         self.assertEqual(post.get_attachment_type(), 'word')
         post.attachment.name = 'posts/attachments/Liste.xlsx'
         self.assertEqual(post.get_attachment_type(), 'excel')
+
+
+class BulkDokumenteTests(TestCase):
+    """Tests for bulk_dokumente: deleting, moving and copying several documents at once"""
+
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        self.settings_override = self.settings(MEDIA_ROOT=self.media_root)
+        self.settings_override.enable()
+        post_save.disconnect(receiver=None, sender=Dokument2, dispatch_uid='create_preview_image')
+
+        self.org = Organisation.objects.create(name="Test Org")
+        self.org_cluster = PersonCluster.objects.create(name="Org Cluster", org=self.org, view='O', dokumente=True)
+        self.freiwillige_cluster = PersonCluster.objects.create(name="Freiwillige Cluster", org=self.org, view='F', dokumente=True)
+
+        self.org_user = User.objects.create_user(username='orguser', password='testpass123')
+        CustomUser.objects.create(user=self.org_user, org=self.org, person_cluster=self.org_cluster)
+        self.freiwillige_user = User.objects.create_user(username='freiwilligeuser', password='testpass123')
+        CustomUser.objects.create(user=self.freiwillige_user, org=self.org, person_cluster=self.freiwillige_cluster)
+
+        self.source = Ordner2.objects.create(ordner_name="Quelle", org=self.org)
+        self.target = Ordner2.objects.create(ordner_name="Ziel", org=self.org)
+        self.source.typ.add(self.freiwillige_cluster)
+        self.target.typ.add(self.freiwillige_cluster)
+
+        self.doc1 = self._create_dokument("eins.txt", b"eins")
+        self.doc1.darf_bearbeiten.add(self.freiwillige_cluster)
+        self.doc2 = self._create_dokument("zwei.txt", b"zwei")
+
+        other_org = Organisation.objects.create(name="Other Org")
+        other_ordner = Ordner2.objects.create(ordner_name="Fremd", org=other_org)
+        self.other_doc = Dokument2.objects.create(org=other_org, ordner=other_ordner, titel="Fremd")
+
+        self.client = Client()
+
+    def tearDown(self):
+        from .models import create_preview_image
+        post_save.connect(create_preview_image, sender=Dokument2, dispatch_uid='create_preview_image')
+        self.settings_override.disable()
+        import shutil
+        shutil.rmtree(self.media_root, ignore_errors=True)
+        super().tearDown()
+
+    def _create_dokument(self, name, content):
+        return Dokument2.objects.create(
+            org=self.org,
+            ordner=self.source,
+            dokument=SimpleUploadedFile(name, content, content_type="text/plain"),
+            titel=name,
+        )
+
+    def _post(self, **data):
+        data.setdefault('source_ordner_id', self.source.id)
+        return self.client.post(reverse('bulk_dokumente'), data)
+
+    def test_delete_multiple(self):
+        self.client.force_login(self.org_user)
+        paths = [self.doc1.dokument.path, self.doc2.dokument.path]
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self._post(action='delete', dokument_ids=[self.doc1.id, self.doc2.id])
+        self.assertRedirects(response, reverse('dokumente', args=[self.source.id]), fetch_redirect_response=False)
+        self.assertFalse(Dokument2.objects.filter(id__in=[self.doc1.id, self.doc2.id]).exists())
+        for path in paths:
+            self.assertFalse(os.path.exists(path))
+
+    def test_delete_failure_keeps_others_and_file(self):
+        """A document that can not be deleted (e.g. FOREIGN KEY constraint) neither aborts
+        the request nor loses its file; the other documents are still deleted."""
+        from django.db import IntegrityError
+        self.client.force_login(self.org_user)
+        original_delete = Dokument2.delete
+        failing_id = self.doc1.id
+
+        def delete(instance, *args, **kwargs):
+            result = original_delete(instance, *args, **kwargs)
+            if instance.id is None and instance.titel == 'eins.txt':
+                raise IntegrityError('FOREIGN KEY constraint failed')
+            return result
+
+        path = self.doc1.dokument.path
+        with patch.object(Dokument2, 'delete', delete), self.captureOnCommitCallbacks(execute=True):
+            response = self._post(action='delete', dokument_ids=[self.doc1.id, self.doc2.id])
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Dokument2.objects.filter(id=failing_id).exists())
+        self.assertFalse(Dokument2.objects.filter(id=self.doc2.id).exists())
+        self.assertTrue(os.path.exists(path))
+        texts = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertIn('1 Dokument(e) gelöscht.', texts)
+        self.assertIn('1 Dokument(e) konnten nicht gelöscht werden.', texts)
+
+    def test_move_multiple_moves_files(self):
+        self.client.force_login(self.org_user)
+        old_path = self.doc1.dokument.path
+        response = self._post(action='move', dokument_ids=[self.doc1.id, self.doc2.id], ziel_ordner_id=self.target.id)
+        self.assertRedirects(response, reverse('dokumente', args=[self.target.id]), fetch_redirect_response=False)
+
+        self.doc1.refresh_from_db()
+        self.doc2.refresh_from_db()
+        self.assertEqual(self.doc1.ordner, self.target)
+        self.assertEqual(self.doc2.ordner, self.target)
+        self.assertIn(os.path.join('Ziel', 'eins.txt'), self.doc1.dokument.name)
+        self.assertFalse(os.path.exists(old_path))
+        with self.doc1.dokument.open('rb') as f:
+            self.assertEqual(f.read(), b"eins")
+
+    def test_copy_multiple_creates_independent_copies(self):
+        self.client.force_login(self.org_user)
+        response = self._post(action='copy', dokument_ids=[self.doc1.id, self.doc2.id], ziel_ordner_id=self.target.id)
+        self.assertRedirects(response, reverse('dokumente', args=[self.target.id]), fetch_redirect_response=False)
+
+        self.assertEqual(Dokument2.objects.filter(ordner=self.source).count(), 2)
+        copy = Dokument2.objects.get(ordner=self.target, titel="eins.txt")
+        self.assertNotEqual(copy.dokument.path, self.doc1.dokument.path)
+        self.assertNotEqual(copy.identifier, self.doc1.identifier)
+        self.assertEqual(list(copy.darf_bearbeiten.all()), [self.freiwillige_cluster])
+
+        # Deleting the original keeps the file of the copy
+        self.doc1.delete()
+        with copy.dokument.open('rb') as f:
+            self.assertEqual(f.read(), b"eins")
+
+    def test_non_org_user_forbidden(self):
+        self.client.force_login(self.freiwillige_user)
+        self._post(action='delete', dokument_ids=[self.doc1.id])
+        self.assertTrue(Dokument2.objects.filter(id=self.doc1.id).exists())
+
+    def test_other_org_documents_ignored(self):
+        self.client.force_login(self.org_user)
+        self._post(action='delete', dokument_ids=[self.doc1.id, self.other_doc.id])
+        self.assertFalse(Dokument2.objects.filter(id=self.doc1.id).exists())
+        self.assertTrue(Dokument2.objects.filter(id=self.other_doc.id).exists())
+
+    def test_move_to_other_org_folder_rejected(self):
+        self.client.force_login(self.org_user)
+        self._post(action='move', dokument_ids=[self.doc1.id], ziel_ordner_id=self.other_doc.ordner.id)
+        self.doc1.refresh_from_db()
+        self.assertEqual(self.doc1.ordner, self.source)
+
+    def test_get_not_allowed(self):
+        self.client.force_login(self.org_user)
+        response = self.client.get(reverse('bulk_dokumente'))
+        self.assertEqual(response.status_code, 405)
+
+    def _set_file_name(self, dokument, name):
+        Dokument2.objects.filter(id=dokument.id).update(dokument=name)
+        dokument.refresh_from_db()
+
+    def _assert_rejected(self, response, dokument, expected_ordner=None):
+        dokument.refresh_from_db()
+        self.assertEqual(dokument.ordner, expected_ordner or self.source)
+        self.assertFalse(Dokument2.objects.filter(ordner=self.target).exists())
+        texts = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertIn('1 Dokument(e) konnten nicht verarbeitet werden.', texts)
+        self.assertFalse(any(self.media_root in text for text in texts))
+
+    def _outside_file(self):
+        outside_dir = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, outside_dir, ignore_errors=True)
+        path = os.path.join(outside_dir, 'secret.txt')
+        with open(path, 'wb') as f:
+            f.write(b"secret")
+        return path
+
+    def test_traversal_in_file_name_rejected(self):
+        self.client.force_login(self.org_user)
+        outside = self._outside_file()
+        for name in ['../../../../../../../..' + outside, outside]:
+            for action in ('copy', 'move'):
+                self._set_file_name(self.doc1, name)
+                response = self._post(action=action, dokument_ids=[self.doc1.id], ziel_ordner_id=self.target.id)
+                self._assert_rejected(response, self.doc1)
+        self.assertTrue(os.path.exists(outside))
+
+    def test_file_of_other_org_rejected(self):
+        self.client.force_login(self.org_user)
+        other_doc = Dokument2.objects.create(
+            org=self.other_doc.org,
+            ordner=self.other_doc.ordner,
+            dokument=SimpleUploadedFile("fremd.txt", b"fremd", content_type="text/plain"),
+        )
+        self._set_file_name(self.doc1, other_doc.dokument.name)
+        for action in ('copy', 'move'):
+            response = self._post(action=action, dokument_ids=[self.doc1.id], ziel_ordner_id=self.target.id)
+            self._assert_rejected(response, self.doc1)
+        self.assertTrue(os.path.exists(other_doc.dokument.path))
+
+    def test_other_media_rejected(self):
+        self.client.force_login(self.org_user)
+        os.makedirs(os.path.join(self.media_root, 'profil_picture'))
+        with open(os.path.join(self.media_root, 'profil_picture', 'p.jpg'), 'wb') as f:
+            f.write(b"bild")
+        self._set_file_name(self.doc1, 'profil_picture/p.jpg')
+        response = self._post(action='copy', dokument_ids=[self.doc1.id], ziel_ordner_id=self.target.id)
+        self._assert_rejected(response, self.doc1)
+
+    def test_symlinked_file_rejected(self):
+        self.client.force_login(self.org_user)
+        outside = self._outside_file()
+        link_name = os.path.join(os.path.dirname(self.doc2.dokument.name), 'link.txt')
+        os.symlink(outside, self.doc2.dokument.storage.path(link_name))
+        self._set_file_name(self.doc1, link_name)
+        for action in ('copy', 'move'):
+            response = self._post(action=action, dokument_ids=[self.doc1.id], ziel_ordner_id=self.target.id)
+            self._assert_rejected(response, self.doc1)
+        self.assertTrue(os.path.exists(outside))
+
+    def test_symlinked_target_folder_rejected(self):
+        self.client.force_login(self.org_user)
+        outside_dir = os.path.dirname(self._outside_file())
+        storage = self.doc1.dokument.storage
+        target_dir = storage.path(os.path.join(os.path.dirname(os.path.dirname(self.doc1.dokument.name)), 'Ziel'))
+        if os.path.isdir(target_dir):
+            os.rmdir(target_dir)
+        os.symlink(outside_dir, target_dir)
+        response = self._post(action='copy', dokument_ids=[self.doc1.id], ziel_ordner_id=self.target.id)
+        self._assert_rejected(response, self.doc1)
+        self.assertEqual(os.listdir(outside_dir), ['secret.txt'])
+
+    def test_traversal_in_folder_name_stays_inside(self):
+        self.client.force_login(self.org_user)
+        evil = Ordner2.objects.create(ordner_name="../../../evil", org=self.org)
+        self._post(action='copy', dokument_ids=[self.doc1.id], ziel_ordner_id=evil.id)
+        copy = Dokument2.objects.get(ordner=evil)
+        root = os.path.realpath(os.path.join(self.media_root, 'media', 'dokument', 'Test Org'))
+        self.assertTrue(os.path.realpath(copy.dokument.path).startswith(root + os.sep))
+
+    def test_dokumente_page_shows_bulk_controls_for_org_only(self):
+        self.client.force_login(self.org_user)
+        response = self.client.get(reverse('dokumente'))
+        self.assertContains(response, 'bulkMoveCopyModal')
+        self.assertContains(response, 'dokument-select')
+
+        self.client.force_login(self.freiwillige_user)
+        response = self.client.get(reverse('dokumente'))
+        self.assertNotContains(response, 'bulkMoveCopyModal')
+        self.assertNotContains(response, 'class="form-check-input dokument-select')

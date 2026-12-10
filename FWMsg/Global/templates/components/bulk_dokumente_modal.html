@@ -1,0 +1,75 @@
+{% load i18n %}
+
+<div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-labelledby="bulkDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4">
+            <form method="post" action="{% url 'bulk_dokumente' %}" data-bulk-form>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="source_ordner_id">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="bulkDeleteModalLabel">{% trans 'Dokumente löschen' %}<span class="badge rounded-pill text-bg-warning ms-2 align-middle">{% trans "Beta" %}</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>{% trans 'Folgende Dokumente werden endgültig gelöscht:' %}</p>
+                    <ul class="mb-0" data-bulk-list></ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-4" data-bs-dismiss="modal">{% trans 'Abbrechen' %}</button>
+                    <button type="submit" class="btn btn-danger rounded-4">
+                        <i class="bi bi-trash me-1"></i>{% trans 'Löschen' %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="bulkMoveCopyModal" tabindex="-1" aria-labelledby="bulkMoveCopyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4">
+            <form method="post" action="{% url 'bulk_dokumente' %}" data-bulk-form>
+                {% csrf_token %}
+                <input type="hidden" name="source_ordner_id">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="bulkMoveCopyModalLabel">{% trans 'Dokumente verschieben oder kopieren' %}<span class="badge rounded-pill text-bg-warning ms-2 align-middle">{% trans "Beta" %}</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">{% trans 'Ausgewählte Dokumente:' %}</p>
+                    <ul data-bulk-list></ul>
+
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="{% trans 'Aktion' %}">
+                        <input type="radio" class="btn-check" name="action" value="move" id="bulkActionMove" checked>
+                        <label class="btn btn-outline-primary" for="bulkActionMove">
+                            <i class="bi bi-folder-symlink me-1"></i>{% trans 'Verschieben' %}
+                        </label>
+                        <input type="radio" class="btn-check" name="action" value="copy" id="bulkActionCopy">
+                        <label class="btn btn-outline-primary" for="bulkActionCopy">
+                            <i class="bi bi-files me-1"></i>{% trans 'Kopieren' %}
+                        </label>
+                    </div>
+
+                    <label class="form-label">{% trans 'Zielordner' %}</label>
+                    <div class="list-group">
+                        {% for ordner in alle_ordner %}
+                            <label class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-bulk-target="{{ ordner.id }}">
+                                <input class="form-check-input mt-0" type="radio" name="ziel_ordner_id" value="{{ ordner.id }}" required>
+                                {% if ordner.color %}
+                                    <span class="vr rounded-1 opacity-100" style="background-color: {{ ordner.color.color }}; width: 6px;"></span>
+                                {% endif %}
+                                <i class="bi bi-folder"></i>
+                                <span>{{ ordner }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-4" data-bs-dismiss="modal">{% trans 'Abbrechen' %}</button>
+                    <button type="submit" class="btn btn-primary rounded-4">{% trans 'Ausführen' %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

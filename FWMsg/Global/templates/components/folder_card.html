@@ -2,11 +2,11 @@
 
 <div class="card rounded-4 mb-2">
     <div class="card-header p-0 rounded-4">
-        <button class="accordion-button collapsed rounded-4 ps-2" 
-                type="button" 
-                data-bs-toggle="collapse" 
-                data-bs-target="#collapse{{ structure.ordner.id }}" 
-                aria-expanded="false" 
+        <button class="accordion-button collapsed rounded-4 ps-2"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapse{{ structure.ordner.id }}"
+                aria-expanded="false"
                 aria-controls="collapse{{ structure.ordner.id }}">
             <div class="d-flex justify-content-between align-items-center w-100 me-3">
                 <span>
@@ -21,9 +21,9 @@
             </div>
         </button>
     </div>
-    <div id="collapse{{ structure.ordner.id }}" 
-            class="accordion-collapse collapse" 
-            aria-labelledby="heading{{ structure.ordner.id }}" 
+    <div id="collapse{{ structure.ordner.id }}"
+            class="accordion-collapse collapse"
+            aria-labelledby="heading{{ structure.ordner.id }}"
             data-bs-parent="#folderAccordion">
         <div class="card-body">
 
@@ -40,6 +40,16 @@
                 {# Action buttons + badges flow left, wrapping below when needed #}
                 {% if user.role == 'O' %}
                 <div class="d-flex flex-wrap align-items-center gap-2">
+
+                    {% if structure.dokumente %}
+                    <button class="btn btn-sm btn-outline-secondary rounded-4 bulk-select-toggle"
+                            data-bs-toggle="tooltip"
+                            data-bs-title="{% trans 'Mehrere Dokumente auswählen' %}"
+                            data-action="toggleSelectMode" data-args='[{{ structure.ordner.id }}]'
+                            aria-label="{% trans 'Mehrere Dokumente auswählen' %}">
+                        <i class="bi bi-check2-square"></i>
+                    </button>
+                    {% endif %}
 
                     <button class="btn btn-outline-danger btn-sm rounded-4"
                             data-action="removeOrdner" data-args='[{{ structure.ordner.id }}, "{{ structure.ordner|escapejs }}"]'
@@ -59,7 +69,10 @@
                         <i class="bi bi-pencil"></i>
                     </button>
 
-                    <div class="dropdown">
+                    {# Tooltip on the wrapper: the button already uses data-bs-toggle="dropdown" #}
+                    <div class="dropdown"
+                         data-bs-toggle="tooltip"
+                         data-bs-title="{% trans 'Link zum Ordner kopieren' %}">
                         <button class="btn btn-sm btn-outline-secondary rounded-4"
                                 type="button"
                                 id="copyLinkDropdown{{ structure.ordner.id }}"
@@ -103,6 +116,38 @@
                 {% endif %}{# /role == 'O' #}
 
             </div>
+            {% if user.role == 'O' and structure.dokumente %}
+            <div class="bulk-bar card rounded-4 shadow-sm border-primary py-2 px-3 mb-3 flex-wrap align-items-center gap-2"
+                 id="bulkBar{{ structure.ordner.id }}">
+                <span class="badge rounded-pill text-bg-warning"
+                      data-bs-toggle="tooltip"
+                      data-bs-title="{% trans 'Neue Funktion – Feedback ist willkommen' %}">{% trans "Beta" %}</span>
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="bulkSelectAll{{ structure.ordner.id }}"
+                           data-action-change="selectAllDokumente" data-args='[{{ structure.ordner.id }}, {"$": "this"}]'>
+                    <label class="form-check-label" for="bulkSelectAll{{ structure.ordner.id }}">{% trans 'Alle auswählen' %}</label>
+                </div>
+                <span class="text-muted small">
+                    <span id="bulkCount{{ structure.ordner.id }}">0</span> {% trans 'ausgewählt' %}
+                </span>
+                <div class="d-flex flex-wrap gap-2 ms-auto">
+                    <button class="btn btn-sm btn-outline-primary rounded-4" disabled data-bulk-requires-selection
+                            data-action="bulkMoveCopy" data-args='[{{ structure.ordner.id }}]'>
+                        <i class="bi bi-folder-symlink"></i>
+                        <span class="d-none d-sm-inline">{% trans 'Verschieben / Kopieren' %}</span>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger rounded-4" disabled data-bulk-requires-selection
+                            data-action="bulkDelete" data-args='[{{ structure.ordner.id }}]'>
+                        <i class="bi bi-trash"></i>
+                        <span class="d-none d-sm-inline">{% trans 'Löschen' %}</span>
+                    </button>
+                    <button class="btn btn-sm btn-secondary rounded-4"
+                            data-action="toggleSelectMode" data-args='[{{ structure.ordner.id }}]'>
+                        {% trans 'Fertig' %}
+                    </button>
+                </div>
+            </div>
+            {% endif %}
             <div class="row g-3">
                 {% for dokument in structure.dokumente %}
                     {% include "components/document_card.html" %}
@@ -110,4 +155,4 @@
             </div>
         </div>
     </div>
-</div> 
+</div>

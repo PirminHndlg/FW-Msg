@@ -42,6 +42,7 @@ urlpatterns = [
     path('dokumente/<int:ordner_id>/', views.dokumente, name='dokumente'),
     path('dokumente/add/', views.add_dokument, name='add_dokument'),
     path('dokumente/remove/', views.remove_dokument, name='remove_dokument'),
+    path('dokumente/bulk/', views.bulk_dokumente, name='bulk_dokumente'),
     path('dokument/<str:dokument_identifier>/', views.serve_dokument, name='serve_dokument'),
     path('dokumente/remove_ordner/', views.remove_ordner, name='remove_ordner'),
     path('dokumente/add_ordner/', views.add_ordner, name='add_ordner'),

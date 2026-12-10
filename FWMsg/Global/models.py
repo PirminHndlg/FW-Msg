@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.contrib.auth.models import User
 from django.dispatch import receiver
 from django.core import validators
@@ -496,6 +496,12 @@ def remove_folder(sender, instance, **kwargs):
 
 
 
+def dokument_storage_dir(org):
+    """Storage name of the directory that holds all documents of org."""
+    safe_org_name = org.name.replace('/', '').replace('\\', '').replace('..', '')
+    return os.path.join(settings.MEDIA_ROOT_NAME, 'dokument', safe_org_name)
+
+
 def upload_to_folder(instance, filename):
     import os
     # Sanitize filename to prevent path traversal
@@ -506,10 +512,9 @@ def upload_to_folder(instance, filename):
     order = instance.ordner
     # Sanitize folder name as well
     safe_ordner_name = order.ordner_name.replace('/', '').replace('\\', '').replace('..', '')
-    safe_org_name = instance.org.name.replace('/', '').replace('\\', '').replace('..', '')
 
     path = os.path.join(safe_ordner_name, filename)
-    return os.path.join(settings.MEDIA_ROOT_NAME, 'dokument', safe_org_name, path)
+    return os.path.join(dokument_storage_dir(instance.org), path)
 
 
 def upload_to_preview_image(instance, filename):
@@ -761,11 +766,15 @@ def create_preview_image(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=Dokument2)
 def remove_file(sender, instance, **kwargs):
-    if instance.dokument and os.path.isfile(instance.dokument.path):
-        os.remove(instance.dokument.path)
+    paths = [field.path for field in (instance.dokument, instance.preview_image) if field]
 
-    if instance.preview_image and os.path.isfile(instance.preview_image.path):
-        os.remove(instance.preview_image.path)
+    def remove():
+        for path in paths:
+            if os.path.isfile(path):
+                os.remove(path)
+
+    # Only once the deletion is committed: if it is rolled back, the files must remain
+    transaction.on_commit(remove)
 
 class DokumentColor2(models.Model):
     name = models.CharField(max_length=50, verbose_name=_('Farbname'))
