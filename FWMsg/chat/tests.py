@@ -48,7 +48,7 @@ from .views import _chat_message_payload
 # The websocket stack checks the Origin against ALLOWED_HOSTS ("localhost" in
 # the development and CI secrets, see .example-secrets.json).
 WS_ORIGIN_HEADER = (b"origin", b"http://localhost")
-# The default 1s receive timeout is too tight on slow CI runners, where the
+# The default 1s connect/receive timeout is too tight on slow CI runners, where the
 # consumer's DB round-trips (save, mark read, broadcasts) can exceed it.
 WS_TIMEOUT = 10
 
@@ -1434,7 +1434,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
     def test_anonymous_connection_not_accepted(self):
         async def run():
             communicator = WebsocketCommunicator(application, "/ws/chat/badge/")
-            connected, _ = await communicator.connect()
+            connected, _ = await communicator.connect(timeout=WS_TIMEOUT)
             self.assertFalse(connected)
             await communicator.disconnect()
 
@@ -1449,7 +1449,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
             communicator = WebsocketCommunicator(
                 application, "/ws/chat/badge/", headers=headers
             )
-            connected, _ = await communicator.connect()
+            connected, _ = await communicator.connect(timeout=WS_TIMEOUT)
             self.assertFalse(connected)
             await communicator.disconnect()
 
@@ -1468,7 +1468,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
                 "/ws/chat/badge/",
                 headers=headers,
             )
-            connected, _ = await communicator.connect()
+            connected, _ = await communicator.connect(timeout=WS_TIMEOUT)
             self.assertTrue(connected)
             msg = await communicator.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(msg["number_of_unread_messages"], 1)
@@ -1485,7 +1485,7 @@ class ChatBadgeWebSocketTest(TransactionTestCase):
                 "/ws/chat/badge/",
                 headers=headers,
             )
-            connected, _ = await communicator.connect()
+            connected, _ = await communicator.connect(timeout=WS_TIMEOUT)
             self.assertTrue(connected)
             initial = await communicator.receive_json_from(timeout=WS_TIMEOUT)
             self.assertEqual(initial["number_of_unread_messages"], 0)
@@ -1548,8 +1548,8 @@ class ChatDirectWebSocketReadReceiptTest(TransactionTestCase):
             bob_comm = WebsocketCommunicator(
                 application, ws_url, headers=bob_headers
             )
-            self.assertTrue((await alice_comm.connect())[0])
-            self.assertTrue((await bob_comm.connect())[0])
+            self.assertTrue((await alice_comm.connect(timeout=WS_TIMEOUT))[0])
+            self.assertTrue((await bob_comm.connect(timeout=WS_TIMEOUT))[0])
 
             await alice_comm.send_json_to({"message": "Hello Bob"})
 
